@@ -222,8 +222,8 @@ class RechercheController extends Controller
                 'airesProtegees as nb_ap',
             ])
             ->where(function ($w) use ($q, $slug, $insee) {
-                $w->where('nom', 'like', '%'.$q.'%')
-                    ->orWhere('slug', 'like', '%'.$slug.'%')
+                $this->nomContient($w, 'nom', $q);
+                $w->orWhere('slug', 'like', '%'.$slug.'%')
                     ->orWhere('insee', 'like', $insee.'%')
                     ->orWhere('codes_postaux', 'like', $insee.'%')
                     ->orWhere('codes_postaux', 'like', '%,'.$insee.'%');
@@ -259,7 +259,7 @@ class RechercheController extends Controller
                 if (Recherche::estIdentifiantZnieff($q)) {
                     $w->where('id', $q)->orWhere('num_regional', $q);
                 }
-                $w->orWhere('nom', 'like', '%'.$q.'%');
+                $this->nomContient($w, 'nom', $q);
             })
             ->orderByDesc('superficie_ha')
             ->limit($limite)
@@ -290,7 +290,7 @@ class RechercheController extends Controller
                 if (Recherche::estCodeInpn($q)) {
                     $w->where('code', strtoupper($q));
                 }
-                $w->orWhere('nom', 'like', '%'.$q.'%');
+                $this->nomContient($w, 'nom', $q);
             })
             ->orderByDesc('superficie_ha')
             ->limit($limite)
@@ -311,6 +311,25 @@ class RechercheController extends Controller
      *
      * @return array<int, array{id: string, type_code: string, type_nom: ?string, nom: string, superficie_ha: ?string, nbCommunes: int, maj: ?string}>
      */
+    /**
+     * Condition « nom contient le terme », insensible à la casse quel que
+     * soit le moteur : LIKE brut (collation insensible en production MySQL)
+     * + LOWER côté SQL (Postgres local ; SQLite des tests ne baisse que
+     * l'ASCII — même principe que Especes::likeInsensible, dont les entités
+     * ici n'ont pas de slug). Les accents restent significatifs : seules
+     * les communes ont un slug normalisé à l'import.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<*>  $w
+     */
+    private function nomContient($w, string $colonne, string $q): void
+    {
+        // Les séparateurs du terme (espaces, tirets, apostrophes…) deviennent
+        // des jokers : « comminges barousse » retrouve « Comminges-Barousse ».
+        $souple = '%'.preg_replace('/[^a-z0-9]+/u', '%', mb_strtolower($q)).'%';
+        $w->orWhere($colonne, 'like', '%'.$q.'%')
+            ->orWhereRaw('LOWER('.$colonne.') like ?', [$souple]);
+    }
+
     private function aires(string $q, int $limite): array
     {
         return AireProtegee::query()
@@ -319,7 +338,7 @@ class RechercheController extends Controller
                 if (Recherche::estCodeInpn($q)) {
                     $w->where('id', strtoupper($q));
                 }
-                $w->orWhere('nom', 'like', '%'.$q.'%');
+                $this->nomContient($w, 'nom', $q);
             })
             ->orderByDesc('superficie_ha')
             ->limit($limite)

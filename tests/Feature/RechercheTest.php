@@ -107,6 +107,24 @@ class RechercheTest extends TestCase
             ->where('communes.0.slug', 'sainte-colombe-pres-vernnon'));
     }
 
+    public function test_recherche_des_noms_insensible_a_la_casse(): void
+    {
+        // Le LIKE brut de Postgres (local) est sensible à la casse —
+        // contrairement à MySQL (production) et à SQLite de ces tests :
+        // le LOWER() côté SQL doit retrouver les majuscules du référentiel.
+        $this->get('/recherche?q=bois')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('aires.0.id', 'FR3800583')
+            ->where('aires.0.nom', 'Bois de la hete'));
+
+        $this->get('/recherche?q=BOIS DE LA')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('aires.0.id', 'FR3800583'));
+
+        // Les séparateurs du terme deviennent des jokers : l'espace de la
+        // recherche retrouve le tiret du nom (« Comminges-Barousse »).
+        $this->get('/recherche?q=bois de la')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('aires.0.id', 'FR3800583'));
+    }
+
     public function test_aucun_resultat_page_explicite_sans_page_vide(): void
     {
         $this->get('/recherche?q=zzzztrouneau')->assertInertia(fn (AssertableInertia $page) => $page

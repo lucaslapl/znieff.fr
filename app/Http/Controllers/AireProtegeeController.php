@@ -149,7 +149,7 @@ class AireProtegeeController extends Controller
                     if (Recherche::estCodeInpn($q)) {
                         $w->where('id', strtoupper($q));
                     }
-                    $w->orWhere('nom', 'like', '%'.$q.'%');
+                    Recherche::nomContient($w, 'nom', $q);
                 });
             })
             ->when($type !== null, fn (EloquentBuilder $query) => $query->where('type_code', $type))

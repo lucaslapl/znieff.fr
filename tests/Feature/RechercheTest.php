@@ -123,6 +123,10 @@ class RechercheTest extends TestCase
         // recherche retrouve le tiret du nom (« Comminges-Barousse »).
         $this->get('/recherche?q=bois de la')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('aires.0.id', 'FR3800583'));
+
+        // Même clause sur le filtre de la liste /ap.
+        $this->get('/ap?q=bois de la')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('aires.0.id', 'FR3800583'));
     }
 
     public function test_aucun_resultat_page_explicite_sans_page_vide(): void

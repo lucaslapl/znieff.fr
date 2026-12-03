@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 /**
@@ -110,5 +111,21 @@ final class Recherche
     public static function slug(string $q): string
     {
         return Str::slug($q);
+    }
+
+    /**
+     * Condition « colonne contient le terme », insensible à la casse quel
+     * que soit le moteur : LIKE brut (collation insensible en production
+     * MySQL) + LOWER côté SQL (Postgres local ; SQLite des tests ne baisse
+     * que l'ASCII — même principe que Especes::likeInsensible). Les
+     * séparateurs du terme (espaces, tirets, apostrophes…) deviennent des
+     * jokers : « comminges barousse » retrouve « Comminges-Barousse ».
+     * $colonne est un nom de colonne interne, jamais une saisie utilisateur.
+     */
+    public static function nomContient(Builder $query, string $colonne, string $q): void
+    {
+        $souple = '%'.preg_replace('/[^a-z0-9]+/u', '%', mb_strtolower($q)).'%';
+        $query->orWhere($colonne, 'like', '%'.$q.'%')
+            ->orWhereRaw('LOWER('.$colonne.') like ?', [$souple]);
     }
 }

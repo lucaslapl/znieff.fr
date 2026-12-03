@@ -17,7 +17,9 @@ return new class extends Migration
             $table->string('id', 20)->primary(); // ex. FR3800583
             $table->string('type_code', 12);    // APPB | RNN | RNR | RBI |…
             $table->string('type_nom');         // libellé INPN complet
-            $table->string('nom');
+            // 1000 : certains APHB (arrêtés « habitats naturels ») énumèrent
+            // leurs lieux-dits dans le nom (700+ caractères, export ENP 2025).
+            $table->string('nom', 1000);
             $table->decimal('superficie_ha', 14, 4)->nullable();      // calculée
             $table->decimal('superficie_ref_ha', 14, 4)->nullable(); // INPN
             $table->string('acte', 255)->nullable();

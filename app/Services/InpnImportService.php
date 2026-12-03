@@ -1002,10 +1002,11 @@ class InpnImportService
     }
 
     /**
-     * Lit un GPKG APA : attributs (les GPK INPN sont encodés cp1252 —
-     * leçon de l'ABC) et géométries (blob GP → WKB hexadécimal). Les
-     * géométries sont déversées par le callback $deverser au fil de
-     * l'eau (pas d'accumulation nationale en mémoire).
+     * Lit un GPKG APA (schéma « ENP » de l'INPN : CdENP, NomENP, TypeENP…)
+     * : attributs (les GPK INPN sont encodés cp1252 — leçon de l'ABC) et
+     * géométries (blob GP → WKB hexadécimal). Les géométries sont
+     * déversées par le callback $deverser au fil de l'eau (pas
+     * d'accumulation nationale en mémoire).
      *
      * @param  array<string, array<string, mixed>>  $seen
      * @param  array<int, array{id: string, famille: string, nom: ?string, superficie_ref: ?float, srs: int, wkb_hex: string}>  $chunk
@@ -1024,37 +1025,37 @@ class InpnImportService
 
         foreach ($layers as $layer) {
             $select = $pdo->prepare(
-                'SELECT id_mnhn, nom, type_espace, objectif_protection, statut,'
-                .' superficie_ha, cd_type_milieu, lien_fiche, doc_gestion,'
-                .' date_crea_sign, date_modif_geo, "'.$layer['column_name'].'" AS geom'
+                'SELECT CdENP, NomENP, TypeENP, ObjectifProtectionENP,'
+                .' SurfOffENP, LienFicheENP, PresDocGestENP, GestENP,'
+                .' DateCreaENP, DateMajTechENP, "'.$layer['column_name'].'" AS geom'
                 .' FROM "'.$layer['table_name'].'"'
             );
             $select->execute();
             while ($row = $select->fetch(PDO::FETCH_ASSOC)) {
-                $id = $this->utf8((string) ($row['id_mnhn'] ?? ''));
+                $id = $this->utf8((string) ($row['CdENP'] ?? ''));
                 if ($id === '' || isset($seen[$id])) {
-                    $ignores++; // id_mnhn dupliqué entre territoires
+                    $ignores++; // CdENP dupliqué entre territoires
 
                     continue;
                 }
 
-                $libelleType = $this->utf8((string) ($row['type_espace'] ?? ''));
+                $libelleType = $this->utf8((string) ($row['TypeENP'] ?? ''));
                 $type = $this->typeApa($libelleType);
-                $nom = $this->utf8((string) ($row['nom'] ?? ''));
+                $nom = $this->utf8((string) ($row['NomENP'] ?? ''));
 
                 $seen[$id] = [
                     'type_code' => $type['code'],
                     'type_nom' => $libelleType !== '' ? $libelleType : $type['libelle'],
                     'nom' => $nom,
-                    'superficie_ref_ha' => $this->decimal($this->utf8((string) ($row['superficie_ha'] ?? ''))),
+                    'superficie_ref_ha' => $this->decimal($this->utf8((string) ($row['SurfOffENP'] ?? ''))),
                     'acte' => null,
-                    'gestionnaire' => null,
-                    'objectif_protection' => $this->nonVide($this->utf8((string) ($row['objectif_protection'] ?? ''))),
-                    'doc_gestion' => strtolower($this->utf8((string) ($row['doc_gestion'] ?? ''))) === 'true',
-                    'date_crea_sign' => $this->dateIso($this->utf8((string) ($row['date_crea_sign'] ?? ''))),
-                    'date_modif_geo' => $this->dateIso($this->utf8((string) ($row['date_modif_geo'] ?? ''))),
+                    'gestionnaire' => $this->nonVide($this->utf8((string) ($row['GestENP'] ?? ''))),
+                    'objectif_protection' => $this->nonVide($this->utf8((string) ($row['ObjectifProtectionENP'] ?? ''))),
+                    'doc_gestion' => strtolower($this->utf8((string) ($row['PresDocGestENP'] ?? ''))) === 'true',
+                    'date_crea_sign' => $this->dateIso($this->utf8((string) ($row['DateCreaENP'] ?? ''))),
+                    'date_modif_geo' => $this->dateIso($this->utf8((string) ($row['DateMajTechENP'] ?? ''))),
                     'territoire' => $territoire,
-                    'url_inpn' => $this->nonVide($this->utf8((string) ($row['lien_fiche'] ?? '')))
+                    'url_inpn' => $this->nonVide($this->utf8((string) ($row['LienFicheENP'] ?? '')))
                         ?? rtrim((string) config('portail.urls.ap'), '/').'/'.$id,
                 ];
 

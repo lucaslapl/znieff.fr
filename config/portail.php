@@ -77,7 +77,7 @@ return [
         'versions' => [
             'znieff' => 'extraction ZNIEFF INPN — juin 2025',
             'natura' => 'base Natura 2000 (INPN/MNHN) — décembre 2024',
-            'aires' => 'inventaire des aires protégées APA-INPN — juillet 2025',
+            'aires' => 'inventaire des aires protégées APA-INPN — octobre 2026',
             'adminexpress' => 'contours communaux AdminExpress (IGN) — édition 2025',
             'taxref' => 'référentiel taxonomique TAXREF (MNHN)',
             'sensibilite' => 'référentiel de sensibilité des données SINP (INPN) — v18, août 2025',
@@ -199,7 +199,7 @@ return [
     |----------------------------------------------------------------------
     | Types d'aires protégées (catalogue APA-INPN)
     |----------------------------------------------------------------------
-    | Le GPKG INPN porte un libellé long (type_espace, ex. « Arrêté
+    | Le GPKG INPN porte un libellé long (TypeENP, ex. « Arrêté
     | préfectoral de protection de biotope ») ; on en dérive un code court
     | pour les badges et les filtres. Premier mot-clé trouvé qui l'emporte
     | (l'ordre compte). Libellés non reconnus : code « AP », libellé source

@@ -130,6 +130,40 @@ class FicheNaturaApTest extends TestCase
         );
     }
 
+    /**
+     * Sections « Habitats et enjeux » de la fiche AP : habitats FSD des
+     * sites Natura 2000 recoupant l'aire et zonages ZNIEFF recoupant
+     * l'aire (croisements précalculés, paginés serveur).
+     */
+    public function test_fiche_aire_protegee_habitats_et_zonages(): void
+    {
+        $reponse = $this->get('/ap/FR3800583');
+
+        $reponse->assertOk();
+        $reponse->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Aires/Show')
+            ->where('nbHabitats', 2)
+            ->has('habitats', 2)
+            // tri par code EUR : 2110 avant 9130
+            ->where('habitats.0.cd_ue', '2110')
+            ->where('habitats.0.nom', 'Dunes mobiles du cordon littoral à Ammophila arenaria')
+            ->where('habitats.0.prioritaire', true)
+            ->where('habitats.0.cd_hab', '2682') // lien vers la fiche habitat HABREF
+            ->where('habitats.0.nb_sites', 1)
+            ->where('habitats.1.cd_ue', '9130')
+            ->where('habitats.1.prioritaire', false)
+            ->where('paginationHabitats.total', 2)
+            ->where('nbZonages', 1)
+            ->has('zonages', 1)
+            ->where('zonages.0.id', '230030467')
+            ->where('zonages.0.famille', 'z1')
+            ->where('zonages.0.nom', 'Les Longues Rais')
+            ->where('zonages.0.surface_ha', '8,1 ha')
+            ->where('zonages.0.part_ap', '64,8 %')
+            ->where('paginationZonages.total', 1)
+        );
+    }
+
     public function test_inconnus_renvoient_404(): void
     {
         $this->get('/natura/FR9999999')->assertStatus(404);

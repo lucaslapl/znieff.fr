@@ -56,7 +56,8 @@ const onlySites = ['sites', 'nbSites', 'paginationSites'];
                 <dt v-if="habitat.territoires">Territoires de présence</dt>
                 <dd v-if="habitat.territoires" class="hint">{{ habitat.territoires }}</dd>
             </dl>
-            <div v-if="habitat.description" class="habitat-description">{{ habitat.description }}</div>
+            <div v-if="habitat.description_fr" class="habitat-description">{{ habitat.description_fr }}</div>
+            <div v-else-if="habitat.description" class="habitat-description">{{ habitat.description }} <small>(descriptif européen en anglais — HABREF)</small></div>
         </div>
 
         <div v-if="habitat.corresp.length > 0" class="plate">
@@ -94,7 +95,7 @@ const onlySites = ['sites', 'nbSites', 'paginationSites'];
                                 <em v-else>{{ t.nom }}</em>
                             </Link>
                         </td>
-                        <td class="hint">{{ t.type }}</td>
+                        <td class="hint type-relation">{{ t.type }}</td>
                     </tr>
                 </tbody>
             </table>
@@ -127,5 +128,9 @@ const onlySites = ['sites', 'nbSites', 'paginationSites'];
 .habitat-description {
     white-space: pre-line;
     margin-top: 0.8rem;
+}
+/* Type de relation sur une seule ligne (pas de retour à la ligne). */
+.type-relation {
+    white-space: nowrap;
 }
 </style>

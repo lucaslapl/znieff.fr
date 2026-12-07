@@ -92,6 +92,13 @@ trait SemeFiches
         DB::table('ap_communes')->insert([
             ['ap_id' => 'FR3800583', 'insee' => '27375', 'surface_ha' => 10.20, 'part_zonage' => 81.60, 'part_commune' => 0.38],
         ]);
+        // Croisements précalculés aire protégée × zonages (fiche AP).
+        DB::table('ap_zonages')->insert([
+            ['ap_id' => 'FR3800583', 'zonage_id' => '230030467', 'surface_ha' => 8.10, 'part_ap' => 64.80, 'part_zonage' => 2.40],
+        ]);
+        DB::table('ap_natura')->insert([
+            ['ap_id' => 'FR3800583', 'site_code' => 'FR2300128', 'surface_ha' => 10.20, 'part_ap' => 81.60, 'part_zonage' => 1.40],
+        ]);
 
         // Espèces citées par les ZNIEFF (REF_ESPECE.csv INPN) : déterminantes,
         // non déterminante, et une CONFIDENTIELLE (jamais affichée ni comptée).

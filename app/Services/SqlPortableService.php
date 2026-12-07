@@ -36,6 +36,8 @@ class SqlPortableService
         'natura_communes',
         'aires_protegees',
         'ap_communes',
+        'ap_zonages',
+        'ap_natura',
     ];
 
     /**

@@ -50,14 +50,21 @@ class HabitatFicheTest extends TestCase
                 ->where('habitat.lb_code', '2110')
                 ->where('habitat.nom_fr', 'Dunes mobiles du cordon littoral à Ammophila arenaria')
                 ->where('habitat.nom_en', 'Embryonic shifting dunes')
+                ->where('habitat.description_fr', 'Dunes mobiles du cordon littoral correspondant aux premiers stades de construction dunaire, à Ammophila arenaria.')
                 ->where('habitat.parent.cd_hab', 831)
                 ->where('habitat.territoires', 'TERFXFR')
                 ->has('habitat.corresp', 2) // 9999 (EUNIS) et 7777 (CORINE)
                 // Filtre absolu : 999001 (confidentiel) et 424242 (sans cd_ref) JAMAIS affichés.
-                ->where('nbTaxons', 1)
-                ->where('taxons.0.cd_ref', 3161)
-                ->where('taxons.0.nom', 'Pluvialis apricaria')
-                ->where('taxons.0.type', 'Espèce caractéristique')
+                // Taxons de l'unité ET des unités correspondantes (9999 : Triturus
+                // cristatus ; voisin syntaxon 5555 : Miniopterus schreibersii).
+                ->where('nbTaxons', 3)
+                ->where('taxons.0.cd_ref', 1308)
+                ->where('taxons.0.nom', 'Miniopterus schreibersii')
+                ->where('taxons.1.cd_ref', 3161)
+                ->where('taxons.1.nom', 'Pluvialis apricaria')
+                ->where('taxons.1.type', 'Espèce caractéristique')
+                ->where('taxons.2.cd_ref', 60400)
+                ->where('taxons.2.nom', 'Triturus cristatus')
                 ->where('nbSites', 1)
                 ->where('sites.0.code', 'FR2300128')
                 ->where('meta.canonical', route('habitat.show', 2682))
@@ -74,9 +81,11 @@ class HabitatFicheTest extends TestCase
                 ->where('habitat.typo', 'EUNIS 2012')
                 ->where('habitat.lb_code', 'B1.1')
                 ->where('habitat.parent.cd_hab', 8888)
-                ->where('nbTaxons', 1) // Pluvialis apricaria (type 20 = diagnostique)
+                ->where('nbTaxons', 2) // 3161 (type 19 via 2682, préféré) + 60400 (type 19)
                 ->where('taxons.0.cd_ref', 3161)
-                ->where('taxons.0.type', 'Espèce diagnostique')
+                ->where('taxons.0.type', 'Espèce caractéristique')
+                ->where('taxons.1.cd_ref', 60400)
+                ->where('taxons.1.type', 'Espèce caractéristique')
                 ->where('nbSites', 1) // FR2300128 via la correspondance directe 2682↔9999
             );
     }

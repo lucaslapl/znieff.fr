@@ -79,9 +79,15 @@ class AireProtegeeController extends Controller
         $id = strtoupper($id);
         $aire = AireProtegee::query()->findOrFail($id);
 
-        // Liste des communes paginée côté serveur (convention AGENTS.md).
+        // Listes paginées côté serveur (convention AGENTS.md) : communes,
+        // zonages ZNIEFF recoupant l'aire, habitats FSD des sites Natura
+        // 2000 recoupant l'aire (croisements précalculés à l'import).
         $page = max(1, (int) $request->query('page', '1'));
         $communes = Croisements::communesAirePagine($aire->id, $page, self::PAR_PAGE);
+        $pageZonages = max(1, (int) $request->query('page_zonages', '1'));
+        $zonages = Croisements::zonagesAirePagine($aire->id, $pageZonages, self::PAR_PAGE);
+        $pageHabitats = max(1, (int) $request->query('page_habitats', '1'));
+        $habitats = Croisements::habitatsAirePagine($aire->id, $pageHabitats, self::PAR_PAGE);
 
         $chapeauArgs = [
             'id' => $aire->id,
@@ -127,6 +133,26 @@ class AireProtegeeController extends Controller
             ], $communes['items']),
             'nbCommunes' => $communes['total'],
             'pagination' => $this->paginationFiche('ap.show', ['id' => $aire->id], $communes['page'], self::PAR_PAGE, $communes['total']),
+            'zonages' => array_map(fn (array $z) => [
+                'id' => $z['id'],
+                'famille' => $z['famille'],
+                'nom' => $z['nom'],
+                'superficie_ha' => $z['superficie_ha'] !== null ? Chapeaux::ha($z['superficie_ha']) : null,
+                'surface_ha' => Chapeaux::ha($z['surface_ha']),
+                'part_ap' => Chapeaux::pct($z['part_ap']),
+                'part_zonage' => Chapeaux::pct($z['part_zonage']),
+            ], $zonages['items']),
+            'nbZonages' => $zonages['total'],
+            'paginationZonages' => $this->paginationFiche('ap.show', ['id' => $aire->id], $zonages['page'], self::PAR_PAGE, $zonages['total'], 'page_zonages'),
+            'habitats' => array_map(fn (array $h) => [
+                'cd_ue' => $h['cd_ue'],
+                'nom' => $h['nom'],
+                'prioritaire' => $h['prioritaire'],
+                'cd_hab' => $h['cd_hab'],
+                'nb_sites' => $h['nb_sites'],
+            ], $habitats['items']),
+            'nbHabitats' => $habitats['total'],
+            'paginationHabitats' => $this->paginationFiche('ap.show', ['id' => $aire->id], $habitats['page'], self::PAR_PAGE, $habitats['total'], 'page_habitats'),
         ]);
     }
 

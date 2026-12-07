@@ -144,6 +144,108 @@ final class Croisements
         return self::communesPaginees('ap_communes', 'ap_id', $id, $page, $parPage);
     }
 
+    /**
+     * Zonages ZNIEFF recoupant une aire protégée, paginés, triés par
+     * surface d'intersection décroissante (fiche AP).
+     *
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{id: string, famille: string, nom: string, superficie_ha: ?float, surface_ha: float, part_ap: float, part_zonage: float}>}
+     */
+    public static function zonagesAirePagine(string $apId, int $page, int $parPage): array
+    {
+        $query = DB::table('ap_zonages as p')
+            ->join('zonages as z', 'z.id', '=', 'p.zonage_id')
+            ->where('p.ap_id', $apId)
+            ->orderByDesc('p.surface_ha');
+
+        $total = (int) (clone $query)->count();
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $items = (clone $query)
+            ->forPage($page, $parPage)
+            ->get(['z.id', 'z.famille', 'z.nom', 'z.superficie_ha', 'p.surface_ha', 'p.part_ap', 'p.part_zonage'])
+            ->map(fn ($r) => [
+                'id' => (string) $r->id,
+                'famille' => (string) $r->famille,
+                'nom' => (string) $r->nom,
+                'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
+                'surface_ha' => (float) $r->surface_ha,
+                'part_ap' => (float) $r->part_ap,
+                'part_zonage' => (float) $r->part_zonage,
+            ])
+            ->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
+    }
+
+    /**
+     * Sites Natura 2000 recoupant une aire protégée, paginés (fiche AP).
+     *
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{code: string, type: string, nom: string, superficie_ha: ?float, surface_ha: float, part_ap: float, part_zonage: float}>}
+     */
+    public static function naturaAirePagine(string $apId, int $page, int $parPage): array
+    {
+        $query = DB::table('ap_natura as p')
+            ->join('natura_sites as n', 'n.code', '=', 'p.site_code')
+            ->where('p.ap_id', $apId)
+            ->orderByDesc('p.surface_ha');
+
+        $total = (int) (clone $query)->count();
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $items = (clone $query)
+            ->forPage($page, $parPage)
+            ->get(['n.code', 'n.type', 'n.nom', 'n.superficie_ha', 'p.surface_ha', 'p.part_ap', 'p.part_zonage'])
+            ->map(fn ($r) => [
+                'code' => (string) $r->code,
+                'type' => (string) $r->type,
+                'nom' => (string) $r->nom,
+                'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
+                'surface_ha' => (float) $r->surface_ha,
+                'part_ap' => (float) $r->part_ap,
+                'part_zonage' => (float) $r->part_zonage,
+            ])
+            ->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
+    }
+
+    /**
+     * Habitats d'intérêt communautaire (FSD) recensés sur les sites
+     * Natura 2000 recoupant une aire protégée, paginés, triés par code
+     * EUR — un habitat par code, avec le nombre de sites concernés.
+     *
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{cd_ue: string, nom: ?string, prioritaire: bool, cd_hab: ?string, nb_sites: int}>}
+     */
+    public static function habitatsAirePagine(string $apId, int $page, int $parPage): array
+    {
+        $base = DB::table('natura_habitats as h')
+            ->join('ap_natura as p', 'p.site_code', '=', 'h.site_code')
+            ->where('p.ap_id', $apId);
+
+        $total = (int) (clone $base)->distinct()->count('h.cd_ue');
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $items = (clone $base)
+            ->groupBy('h.cd_ue', 'h.nom', 'h.prioritaire')
+            ->select('h.cd_ue', 'h.nom', 'h.prioritaire', DB::raw('MAX(h.cd_hab) as cd_hab'), DB::raw('COUNT(DISTINCT h.site_code) as nb_sites'))
+            ->orderBy('h.cd_ue')
+            ->forPage($page, $parPage)
+            ->get()
+            ->map(fn ($r) => [
+                'cd_ue' => (string) $r->cd_ue,
+                'nom' => $r->nom !== null && $r->nom !== '' ? (string) $r->nom : null,
+                'prioritaire' => (bool) $r->prioritaire,
+                'cd_hab' => $r->cd_hab !== null && $r->cd_hab !== '' ? (string) $r->cd_hab : null,
+                'nb_sites' => (int) $r->nb_sites,
+            ])
+            ->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
+    }
+
     // ------------------------------------------------------------------
     // Interne
     // ------------------------------------------------------------------

@@ -282,6 +282,70 @@ class SpatialService
     }
 
     /**
+     * Croisement aires protégées × zonages (ZNIEFF et Natura 2000) en
+     * Lambert-93 : alimente les pivots ap_zonages / ap_natura de la fiche
+     * AP (zonages recoupant l'aire, habitats FSD des sites Natura 2000
+     * recoupant l'aire). STRICTEMENT précalculé — la production ne
+     * recalcule jamais rien.
+     *
+     * Les tables de staging portail_tmp_znieff / portail_tmp_natura sont
+     * TEMPORAIRES (session) : elles n'existent que si l'import ZNIEFF /
+     * Natura a tourné dans la même commande (--source=all). Sinon le
+     * pivot est laissé vide (import --source=aires seul) et on journalise.
+     *
+     * Comme pour croiser() : ne garder que les objets RÉELLEMENT écrits
+     * dans les tables attributaires (jointure sur aires_protegees /
+     * zonages / natura_sites) pour ne pas violer les FK.
+     *
+     * @return array<string, int> nombre de lignes par pivot
+     */
+    public function croiserAiresZonages(): array
+    {
+        $croisements = [
+            'ap_zonages' => ['portail_tmp_znieff', 'zonage_id', 'zonages', 'id'],
+            'ap_natura' => ['portail_tmp_natura', 'site_code', 'natura_sites', 'code'],
+        ];
+
+        $retour = [];
+        foreach ($croisements as $pivot => [$tmp, $col, $cible, $cle]) {
+            if (! $this->stagingExiste($tmp)) {
+                Log::warning("Croisement {$pivot} ignoré : staging {$tmp} absent (import --source=aires seul ?).", ['pivot' => $pivot]);
+                $retour[$pivot] = 0;
+
+                continue;
+            }
+
+            DB::table($pivot)->delete();
+            DB::statement(
+                "INSERT INTO {$pivot} (ap_id, {$col}, surface_ha, part_ap, part_zonage)"
+                .' SELECT a.id, z.id,'
+                .' ROUND((i.ha)::numeric, 4),'
+                .' ROUND((100.0 * i.ha / NULLIF(aa.aha, 0))::numeric, 3),'
+                .' ROUND((100.0 * i.ha / NULLIF(z.superficie_calc_ha, 0))::numeric, 3)'
+                .' FROM portail_tmp_apa a'
+                .' JOIN LATERAL (SELECT ST_Area(a.geom) / 10000.0 AS aha) aa ON true'
+                ." JOIN {$tmp} z ON ST_Intersects(a.geom, z.geom)"
+                .' JOIN LATERAL (SELECT ST_Area(ST_Intersection(a.geom, z.geom)) / 10000.0 AS ha) i ON i.ha > 0'
+                .' JOIN aires_protegees r ON r.id = a.id'
+                ." JOIN {$cible} c ON c.{$cle} = z.id"
+            );
+            $retour[$pivot] = (int) DB::scalar("SELECT COUNT(*) FROM {$pivot}");
+        }
+
+        return $retour;
+    }
+
+    /**
+     * Vrai si la table de staging (TEMP, donc de la session en cours)
+     * existe encore — to_regclass trouve les tables temporaires via
+     * pg_temp en tête du search_path.
+     */
+    private function stagingExiste(string $table): bool
+    {
+        return (bool) DB::scalar("SELECT to_regclass('{$table}') IS NOT NULL");
+    }
+
+    /**
      * Reporte sur la table définitive les mesures calculées en staging :
      * superficie (géométrie, affichée) et bbox WGS84 (numérique — jamais
      * de géométrie stockée).

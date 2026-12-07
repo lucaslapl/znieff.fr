@@ -51,24 +51,38 @@ final class Habitats
 
     /**
      * Espèces caractéristiques visibles d'un habitat, paginées serveur,
-     * triées par type de relation puis nom valide.
+     * triées par type de relation puis nom valide. Les espèces rattachées
+     * aux unités en correspondance directe (HABREF) sont aussi listées :
+     * dans HABREF, les taxons sont souvent attachés à l'unité EUNIS/CORINE
+     * plutôt qu'au HIC. Le filtre absolu de sensibilité (côté requête)
+     * s'applique quel que soit l'habitat d'origine du taxon.
      *
      * @return array{total: int, page: int, derniere: int, items: array<int, array{cd_ref: int, nom: string, vern: ?string, type: string}>}
      */
     public static function taxonsHabitatPagine(int $cdHab, int $page, int $parPage): array
     {
+        $cdHabs = [$cdHab];
+        foreach (DB::table('habref_corresp')->where('cd_hab_entre', $cdHab)->pluck('cd_hab_sortie') as $s) {
+            $cdHabs[] = (int) $s;
+        }
+        foreach (DB::table('habref_corresp')->where('cd_hab_sortie', $cdHab)->pluck('cd_hab_entre') as $e) {
+            $cdHabs[] = (int) $e;
+        }
+        $cdHabs = array_values(array_unique($cdHabs));
+
         $base = self::requeteTaxonsVisibles()
             ->leftJoin('znieff_especes as e', 'e.cd_ref', '=', 'ht.cd_ref')
-            ->where('ht.cd_hab', $cdHab);
+            ->whereIn('ht.cd_hab', $cdHabs);
 
         $total = (int) (clone $base)->distinct()->count('ht.cd_ref');
         $derniere = max(1, (int) ceil($total / $parPage));
         $page = min(max(1, $page), $derniere);
 
         $items = (clone $base)
-            ->groupBy('ht.cd_ref', 't.nom_valide', 'ht.type_libelle')
-            ->select('ht.cd_ref', 't.nom_valide', 'ht.type_libelle', DB::raw('MAX(e.nom_vernaculaire) as nom_vernaculaire'))
-            ->orderBy('ht.type_libelle')
+            ->groupBy('ht.cd_ref', 't.nom_valide')
+            // Libellé de relation préféré : celui de l'unité exacte, sinon le premier.
+            ->select('ht.cd_ref', 't.nom_valide', DB::raw('MIN(ht.type_libelle) as type_libelle'), DB::raw('MAX(e.nom_vernaculaire) as nom_vernaculaire'))
+            ->orderBy('type_libelle')
             ->orderBy('t.nom_valide')
             ->forPage($page, $parPage)
             ->get()
@@ -87,7 +101,7 @@ final class Habitats
      * Fiche d'une unité HABREF : libellés, hiérarchie (parent/enfants),
      * correspondances vers les autres unités importées.
      *
-     * @return array{cd_hab: int, cd_typo: int, typo: string, lb_code: ?string, nom_fr: string, nom_fr_complet: ?string, nom_en: ?string, niveau: ?int, description: ?string, territoires: ?string, france: bool, url_inpn: string, parent: ?array{cd_hab: int, nom_fr: string}, enfants: array<int, array{cd_hab: int, nom_fr: string}>, corresp: array<int, array{cd_hab: int, cd_typo: int, typo: string, lb_code: ?string, nom_fr: string}>}|null
+     * @return array{cd_hab: int, cd_typo: int, typo: string, lb_code: ?string, nom_fr: string, nom_fr_complet: ?string, nom_en: ?string, niveau: ?int, description: ?string, description_fr: ?string, territoires: ?string, france: bool, url_inpn: string, parent: ?array{cd_hab: int, nom_fr: string}, enfants: array<int, array{cd_hab: int, nom_fr: string}>, corresp: array<int, array{cd_hab: int, cd_typo: int, typo: string, lb_code: ?string, nom_fr: string}>}|null
      */
     public static function habitat(int $cdHab): ?array
     {
@@ -141,6 +155,7 @@ final class Habitats
             'nom_en' => $h->nom_en !== null ? (string) $h->nom_en : null,
             'niveau' => $h->niveau !== null ? (int) $h->niveau : null,
             'description' => $h->description !== null ? (string) $h->description : null,
+            'description_fr' => $h->description_fr !== null && $h->description_fr !== '' ? (string) $h->description_fr : null,
             'territoires' => $h->territoires !== null ? (string) $h->territoires : null,
             'france' => (bool) $h->france,
             'url_inpn' => (string) config('portail.urls.habitat_inpn').$h->cd_hab,

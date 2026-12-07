@@ -2470,6 +2470,28 @@ class InpnImportService
             }
         }
 
+        // Voisins de correspondance (TOUTES typologies confondues) des unités
+        // importées : dans HABREF, les espèces caractéristiques sont souvent
+        // rattachées aux syntaxons phytosociologiques (typo 28) ou aux
+        // habitats nationaux (typo 4), pas au HIC (typo 8) lui-même. Ces
+        // unités ne sont PAS importées dans habref_habitats (typologies
+        // retenues : 7/8/22), mais leurs liens et leurs taxons le sont.
+        $voisins = []; // cd_hab voisin => true
+        foreach ($corresp as $e => $sorties) {
+            if (isset($aImporter[$e])) {
+                foreach ($sorties as $s => $t) {
+                    $voisins[$s] = true;
+                }
+            }
+        }
+        foreach ($correspInv as $s => $entres) {
+            if (isset($aImporter[$s])) {
+                foreach ($entres as $e => $t) {
+                    $voisins[$e] = true;
+                }
+            }
+        }
+
         // 4. Territoires de présence (statut P) des unités à importer.
         $territoires = []; // cd_hab => [CD_SIG_TERR]
         foreach ($this->csv->iterate($fTerr) as $rec) {
@@ -2478,6 +2500,28 @@ class InpnImportService
             if ($cd > 0 && isset($aImporter[$cd]) && $statut === 'P') {
                 $territoires[$cd][] = trim($this->utf8((string) ($rec['cd_sig_terr'] ?? '')));
             }
+        }
+
+        // 4b. Descriptions françaises (HABREF_DESCRIPTION_*.csv) : le
+        // LB_DESCRIPTION de HABREF_70.csv est en anglais (référentiel
+        // européen). Champ retenu selon la typologie de l'unité :
+        // EUNIS (7) → DESCRIPTIF_FR_2012 (492), CORINE (22) →
+        // DESCRIPTIF_CB97_FR (491), HIC (8) → INTERP_FR (1073), repli
+        // 492 puis 491. Fichier facultatif : absent des vieilles versions.
+        $descCandidats = []; // cd_hab => [champ => texte]
+        foreach (glob($dir.'/HABREF_DESCRIPTION_[0-9]*.csv', GLOB_NOSORT) ?: [] as $fDesc) {
+            foreach ($this->csv->iterate($fDesc) as $rec) {
+                $cd = (int) ($rec['cd_hab'] ?? 0);
+                $champ = (string) ($rec['cd_hab_field'] ?? '');
+                if ($cd <= 0 || ! isset($aImporter[$cd])) {
+                    continue;
+                }
+                $texte = $this->nonVide($this->utf8((string) ($rec['valeurs'] ?? '')));
+                if ($texte !== null) {
+                    $descCandidats[$cd][$champ] = $texte;
+                }
+            }
+            break;
         }
 
         // 5. Écriture des unités (rechargement intégral, idempotent).
@@ -2500,6 +2544,7 @@ class InpnImportService
                 'cd_hab_sup' => $this->intOuNull($u['cd_hab_sup'] ?? null),
                 'path' => $this->nonVide((string) ($u['path_cd_hab'] ?? '')),
                 'description' => $this->nonVide($this->utf8((string) ($u['lb_description'] ?? ''))),
+                'description_fr' => $this->descriptionFr($descCandidats[$cd] ?? [], (int) ($u['cd_typo'] ?? 0)),
                 'territoires' => isset($territoires[$cd]) ? implode(',', array_unique($territoires[$cd])) : null,
                 'france' => strtolower(trim((string) ($u['france'] ?? 'true'))) === 'true',
                 'created_at' => now(),
@@ -2520,11 +2565,13 @@ class InpnImportService
         $chunk = [];
         $nbCorresp = 0;
         foreach ($corresp as $e => $sorties) {
-            if (! isset($aImporter[$e])) {
+            // On garde aussi les paires vers les unités voisines non importées
+            // (autres typologies) : elles portent les espèces caractéristiques.
+            if (! isset($aImporter[$e]) && ! isset($voisins[$e])) {
                 continue;
             }
             foreach ($sorties as $s => $t) {
-                if (! isset($aImporter[$s])) {
+                if (! isset($aImporter[$s]) && ! isset($voisins[$s])) {
                     continue;
                 }
                 $chunk[] = [
@@ -2563,7 +2610,7 @@ class InpnImportService
             $cd = (int) ($rec['cd_hab_entre'] ?? 0);
             $type = (int) ($rec['cd_type_relation'] ?? 0);
             $cdNom = (int) ($rec['cd_nom'] ?? 0);
-            if (! isset($aImporter[$cd]) || ! in_array($type, self::HABREF_TYPES_TAXONS, true) || $cdNom <= 0) {
+            if ((! isset($aImporter[$cd]) && ! isset($voisins[$cd])) || ! in_array($type, self::HABREF_TYPES_TAXONS, true) || $cdNom <= 0) {
                 continue;
             }
             $cdNoms[$cdNom] = true;
@@ -2627,6 +2674,31 @@ class InpnImportService
         }
 
         throw new RuntimeException("Fichier HABREF introuvable : {$dir}/{$motif}");
+    }
+
+    /**
+     * Meilleure description française d'une unité HABREF d'après ses
+     * champs candidats, selon la typologie : HIC (8) → INTERP_FR (1073),
+     * CORINE (22) → DESCRIPTIF_CB97_FR (491), EUNIS (7) et autres →
+     * DESCRIPTIF_FR_2012 (492), repli 492 puis 491.
+     *
+     * @param  array<array-key, mixed>  $candidats  champ => texte
+     */
+    private function descriptionFr(array $candidats, int $cdTypo): ?string
+    {
+        $ordre = match ($cdTypo) {
+            8 => ['1073', '492', '491'],
+            22 => ['491', '492'],
+            default => ['492', '491'],
+        };
+        foreach ($ordre as $champ) {
+            $texte = $candidats[$champ] ?? null;
+            if (is_string($texte) && $texte !== '') {
+                return $texte;
+            }
+        }
+
+        return null;
     }
 
     /**

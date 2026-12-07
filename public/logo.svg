@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" role="img" aria-label="Portail ZNIEFF">
+    <title>Portail ZNIEFF</title>
+    <rect width="30" height="30" rx="7" fill="#3d6b4a"/>
+    <path d="M15 6c-3 2-5 5-5 8 0 3 2 6 5 8 3-2 5-5 5-8 0-3-2-6-5-8z" fill="#eaf2ea"/>
+    <path d="M15 8v12M15 12l-2.5-2M15 14l2.5-2" stroke="#3d6b4a" stroke-width="1.1" fill="none"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+    <rect width="1200" height="630" fill="#3d6b4a"/>
+    <!-- Logo officiel, mis à l'échelle depuis public/logo.svg (viewBox 0 0 30 30) -->
+    <g transform="translate(80,195) scale(8)">
+        <rect width="30" height="30" rx="7" fill="#eaf2ea"/>
+        <path d="M15 6c-3 2-5 5-5 8 0 3 2 6 5 8 3-2 5-5 5-8 0-3-2-6-5-8z" fill="#3d6b4a"/>
+        <path d="M15 8v12M15 12l-2.5-2M15 14l2.5-2" stroke="#eaf2ea" stroke-width="1.1" fill="none"/>
+    </g>
+    <text x="380" y="310" font-family="Arial, Helvetica, sans-serif" font-size="84" font-weight="bold" fill="#ffffff">Portail ZNIEFF</text>
+    <text x="383" y="395" font-family="Arial, Helvetica, sans-serif" font-size="34" fill="#cfe0d2">Patrimoine naturel des communes de France</text>
+    <text x="1120" y="575" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="bold" fill="#ffffff">znieff.fr</text>
+</svg>

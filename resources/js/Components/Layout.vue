@@ -30,11 +30,7 @@ const libellesVersions = {
 
         <header class="site">
             <div class="brand">
-                <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-                    <rect width="30" height="30" rx="7" fill="#3d6b4a" />
-                    <path d="M15 6c-3 2-5 5-5 8 0 3 2 6 5 8 3-2 5-5 5-8 0-3-2-6-5-8z" fill="#eaf2ea" />
-                    <path d="M15 8v12M15 12l-2.5-2M15 14l2.5-2" stroke="#3d6b4a" stroke-width="1.1" fill="none" />
-                </svg>
+                <img src="/logo.svg" width="30" height="30" alt="" aria-hidden="true" />
                 <Link href="/">
                     Portail ZNIEFF
                     <small>Patrimoine naturel des communes de France</small>

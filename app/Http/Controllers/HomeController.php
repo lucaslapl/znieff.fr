@@ -11,8 +11,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Accueil (itération d) : la searchbar mène à la recherche transverse,
- * le comptoir « Par département » expose les 102 départements du COG.
+ * Accueil (itération d) : la searchbar mène à la recherche transverse.
  *
  * Les compteurs du Stat-grid sont des faits bruts de la base (au
  * périmètre du référentiel importé — cf. versions en pied de page),
@@ -25,7 +24,6 @@ class HomeController extends Controller
     {
         return Inertia::render('Home', [
             'pageTitre' => 'Portail ZNIEFF — le patrimoine naturel des communes de France',
-            'departements' => config('portail.departements'),
             'stats' => $this->stats(),
         ]);
     }
@@ -34,7 +32,7 @@ class HomeController extends Controller
      * Compteurs du référentiel courant (cache 1 h, comptage annulé si
      * la base n'est pas encore installée).
      *
-     * @return array{communes: int, znieff: int, natura: int, aires: int, types_aires: int}
+     * @return array{communes: int, znieff: int, natura: int, aires: int}
      */
     private function stats(): array
     {
@@ -45,11 +43,10 @@ class HomeController extends Controller
                     'znieff' => Zonage::query()->count(),
                     'natura' => NaturaSite::query()->count(),
                     'aires' => AireProtegee::query()->count(),
-                    'types_aires' => AireProtegee::query()->distinct()->count('type_code'),
                 ];
             });
         } catch (\Throwable) {
-            return ['communes' => 0, 'znieff' => 0, 'natura' => 0, 'aires' => 0, 'types_aires' => 0];
+            return ['communes' => 0, 'znieff' => 0, 'natura' => 0, 'aires' => 0];
         }
     }
 }

@@ -111,10 +111,13 @@ class ZonageController extends Controller
 
         $url = route('znieff.show', $zonage->id);
 
-        // Fiche PDF INPN : présente si importée (table znieff_pdfs) ; une zone
-        // à espèces sensibles (filtre absolu côté requête, App\Support\Especes)
-        // ne reçoit JAMAIS son PDF — la vue affiche alors la mention SINP.
-        $pdfPresent = DB::table('znieff_pdfs')->where('zonage_id', $zonage->id)->exists();
+        // Fiche PDF INPN : présente si importée (table znieff_pdfs) ET fichier
+        // bien présent sur le disque — sinon le lien affiché serait un 404
+        // (répertoire de stockage non déployé). Une zone à espèces sensibles
+        // (filtre absolu côté requête, App\Support\Especes) ne reçoit JAMAIS
+        // son PDF — la vue affiche alors la mention SINP.
+        $cheminPdf = rtrim((string) config('portail.stockage_pdf'), '/').'/'.$zonage->id.'.pdf';
+        $pdfPresent = DB::table('znieff_pdfs')->where('zonage_id', $zonage->id)->exists() && is_file($cheminPdf);
 
         return Inertia::render('Zonages/Show', [
             'meta' => ['title' => sprintf('« %s » — ZNIEFF %s n° %s', $zonage->nom, $zonage->famille === 'z1' ? 'I' : 'II', $zonage->id), 'description' => Chapeaux::meta($chapeau), 'canonical' => $url],

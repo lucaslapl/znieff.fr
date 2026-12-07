@@ -182,10 +182,17 @@ const urlGroupe = (g) => ziggyRoute(
                 <ListePager :pagination="paginationEspeces" mot="espèces" :only="onlyEspeces" />
                 <p class="hint">
                     Source : inventaire ZNIEFF INPN · MNHN<template v-if="versionZnieff"> — {{ versionZnieff }}</template>.
-                    Noms cités tels quels dans le référentiel, hors espèces confidentielles ; noms français
+                    Noms cités tels quels dans le référentiel ; noms français
                     officiels : TAXREF (MNHN). Habitats,
                     facteurs d'évolution et descriptif complet :
                     <a :href="zonage.url_inpn" target="_blank" rel="noopener">fiche INPN de la zone ↗</a>.
+                </p>
+                <p class="hint">
+                    Deux niveaux de protection INPN : les espèces <strong>confidentielles</strong> ne sont
+                    jamais affichées, même pas leur nom ; les espèces <strong>sous sensibilité SINP</strong>
+                    (référentiel national ou d'un département) figurent ici en texte simple, sans lien vers
+                    une fiche espèce, afin de ne pas divulguer de localisation. Leur nom reste public :
+                    on le retrouve dans la recherche, avec renvoi vers la fiche INPN.
                 </p>
             </div>
         </div>

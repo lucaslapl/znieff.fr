@@ -51,18 +51,22 @@ final class Especes
             ->where('zonage_id', $zonageId)
             ->where('determinante', true)
             ->when($groupe !== null && $groupe !== '' && $groupe !== 'Tous', function ($q) use ($groupe) {
-                // « Autres » = groupe_taxo null ou vide en base
+                // « Autres » en base : groupe_taxo null, vide OU libellé « Autres » (REF_ESPECE)
                 if ($groupe === 'Autres') {
-                    $q->where(fn ($w) => $w->whereNull('groupe_taxo')->orWhere('groupe_taxo', ''));
+                    $q->where(fn ($w) => $w->whereNull('groupe_taxo')->orWhere('groupe_taxo', '')->orWhere('groupe_taxo', 'Autres'));
                 } else {
                     $q->where('groupe_taxo', $groupe);
                 }
             });
 
         // Une espèce citée peut apparaître sur plusieurs lignes REF_ESPECE :
-        // on compte et on liste les cd_ref DISTINCTS (cohérent avec la somme
-        // des compteurs des sous-onglets groupesZonage).
-        $total = (int) (clone $query)->distinct()->count('cd_ref');
+        // on compte et on liste les taxons DISTINCTS (cohérent avec la somme
+        // des compteurs des sous-onglets groupesZonage). cd_ref = 0 : taxon
+        // non résolu dans TAXREF (ex. Guyane) — on compte alors sur le nom
+        // cité, sinon toutes ces lignes seraient comptées pour un seul taxon.
+        $total = (int) (clone $query)
+            ->selectRaw('COUNT(DISTINCT CASE WHEN cd_ref = 0 THEN CAST(nom_cite AS CHAR) ELSE CAST(cd_ref AS CHAR) END) AS aggregate')
+            ->value('aggregate');
         $derniere = max(1, (int) ceil($total / $parPage));
         $page = min(max(1, $page), $derniere);
 
@@ -112,7 +116,9 @@ final class Especes
             ->where('zonage_id', $zonageId)
             ->where('determinante', true)
             ->groupBy('groupe_taxo')
-            ->selectRaw('groupe_taxo, COUNT(DISTINCT cd_ref) AS n')
+            // Même comptage que especesZonagePagine : cd_ref = 0 (taxon non
+            // résolu dans TAXREF) est compté sur le nom cité, pas pour un seul.
+            ->selectRaw('groupe_taxo, COUNT(DISTINCT CASE WHEN cd_ref = 0 THEN CAST(nom_cite AS CHAR) ELSE CAST(cd_ref AS CHAR) END) AS n')
             ->orderBy('groupe_taxo')
             ->get()
             ->map(fn ($r) => ['groupe' => self::groupe($r->groupe_taxo), 'n' => (int) $r->n])

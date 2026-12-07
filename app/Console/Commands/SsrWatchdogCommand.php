@@ -56,7 +56,13 @@ class SsrWatchdogCommand extends Command
 
     private function startProcess(): int
     {
-        $nodeBin = (string) config('inertia.ssr.node_bin', 'node');
+        $nodeBin = $this->nodeBin();
+        if ($nodeBin === null) {
+            $this->error('Binaire node introuvable. Renseignez INERTIA_SSR_NODE_BIN dans le .env '
+                .'(ex. /opt/plesk/node/24/bin/node — voir /opt/plesk/node/ dans le gestionnaire de fichiers).');
+
+            return self::FAILURE;
+        }
         $bundle = base_path('bootstrap/ssr/ssr.js');
         $pidFile = storage_path('app/ssr.pid');
         $logDir = storage_path('logs');
@@ -143,6 +149,36 @@ class SsrWatchdogCommand extends Command
         }
 
         @unlink($pidFile);
+    }
+
+    /**
+     * Binaire node : INERTIA_SSR_NODE_BIN d'abord, puis « node » du PATH,
+     * puis les emplacements usuels de Plesk (node installé par le
+     * gestionnaire d'extensions, hors PATH du processus PHP-FPM/cron).
+     */
+    private function nodeBin(): ?string
+    {
+        $explicite = (string) (config('inertia.ssr.node_bin') ?? '');
+        if ($explicite !== '' && is_executable($explicite)) {
+            return $explicite;
+        }
+
+        $dansPath = [];
+        exec('command -v node 2>/dev/null', $dansPath);
+        if (trim((string) ($dansPath[0] ?? '')) !== '') {
+            return trim((string) $dansPath[0]);
+        }
+
+        foreach (['/opt/plesk/node/*/bin/node', '/opt/plesk/nodejs/*/bin/node', '/usr/local/bin/node', '/usr/bin/node'] as $pattern) {
+            $trouves = glob($pattern) ?: [];
+            if ($trouves !== []) {
+                rsort($trouves); // version la plus récente d'abord
+
+                return $trouves[0];
+            }
+        }
+
+        return null;
     }
 
     /**

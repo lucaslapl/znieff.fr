@@ -44,9 +44,13 @@ class PortailImportSqlCommand extends Command
 
         if ($this->option('detach')) {
             $log = storage_path('logs/import-sql.log');
+            // PHP_BINARY : le binaire qui exécute CETTE commande (8.4 en prod
+            // via le toolkit) — jamais « php » du PATH, qui peut être une
+            // vieille version système (8.1) et planter au platform_check.
             $cmd = sprintf(
-                'cd %s && nohup php %s portail:import-sql %s >> %s 2>&1 &',
+                'cd %s && nohup %s %s portail:import-sql %s >> %s 2>&1 &',
                 escapeshellarg(base_path()),
+                escapeshellarg(PHP_BINARY),
                 escapeshellarg(base_path('artisan')),
                 escapeshellarg($fichier),
                 escapeshellarg($log),

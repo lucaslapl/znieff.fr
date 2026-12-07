@@ -202,8 +202,12 @@ tr.group td { background: var(--vert-clair); font-weight: 700; color: var(--vert
     border-radius: 0 8px 8px 0;
     margin-top: 1rem;
     font-size: 0.93rem;
+    line-height: 1.55;
     max-width: 85ch;
 }
+.chapeau ul { margin: 0; padding-left: 1.15rem; }
+.chapeau li { margin: 0.2rem 0; }
+.chapeau li::marker { color: var(--vert); }
 /* ---------- Fiche + carte (colonnes) ---------- */
 .fiche-avec-carte {
     display: grid;

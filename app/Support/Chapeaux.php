@@ -100,36 +100,48 @@ final class Chapeaux
      */
     public static function znieff(array $z, int $nbCommunes, ?array $principale): string
     {
+        return implode(' ', self::znieffFaits($z, $nbCommunes, $principale));
+    }
+
+    /**
+     * Faits du chapeau ZNIEFF, ordonnés pour une lecture en liste.
+     *
+     * @param  array{id: string, famille: string, nom: string, superficie_ha: ?float, superficie_ref_ha: ?float, date_crea: ?string, date_modif_geo: ?string}  $z
+     * @param  array{nom: string, part_commune: float}|null  $principale
+     * @return list<string>
+     */
+    public static function znieffFaits(array $z, int $nbCommunes, ?array $principale): array
+    {
         $type = $z['famille'] === 'z1' ? 'de type I' : 'de type II';
-        $phrase = 'ZNIEFF '.$type.' « '.$z['nom'].' » ('.$z['id'].'), recensée dans l\'inventaire national du patrimoine naturel';
+        $faits = ['ZNIEFF '.$type.' « '.$z['nom'].' » ('.$z['id'].'), recensée dans l\'inventaire national du patrimoine naturel'];
         if (! empty($z['date_crea'])) {
-            $phrase .= ' depuis le '.self::date($z['date_crea']);
+            $faits[0] .= ' depuis le '.self::date($z['date_crea']);
         }
+        $faits[0] .= '.';
         if (! empty($z['date_modif_geo'])) {
-            $phrase .= ', dernière mise à jour géométrique INPN le '.self::date($z['date_modif_geo']);
+            $faits[] = 'Dernière mise à jour géométrique INPN le '.self::date($z['date_modif_geo']).'.';
         }
-        $phrase .= '. ';
         if ($z['superficie_ha'] !== null) {
-            $phrase .= 'Le zonage s\'étend sur '.self::ha($z['superficie_ha'])
-                .' — aire géométrique du périmètre officiel saisi au 1/25 000, écart de mesure ≈ ± 1 %';
+            $fait = 'Superficie : '.self::ha($z['superficie_ha'])
+                .' — aire géométrique du périmètre officiel saisi au 1/25 000 (écart de mesure ≈ ± 1 %)';
             if ($z['superficie_ref_ha'] !== null) {
-                $phrase .= ' (superficie INPN de référence : '.self::ha($z['superficie_ref_ha']).')';
+                $fait .= ', superficie INPN de référence : '.self::ha($z['superficie_ref_ha']);
             }
-            $phrase .= '. ';
+            $faits[] = $fait.'.';
         }
         $n = $nbCommunes;
         if ($n === 0) {
-            $phrase .= 'Le périmètre ne traverse aucune commune du référentiel communal. ';
+            $faits[] = 'Le périmètre ne traverse aucune commune du référentiel communal.';
         } else {
-            $phrase .= 'Il concerne '.$n.' commune'.($n > 1 ? 's' : '');
+            $fait = 'Le périmètre concerne '.$n.' commune'.($n > 1 ? 's' : '');
             if ($principale !== null && $principale['part_commune'] > 0) {
-                $phrase .= ', dont '.$principale['nom'].' couverte à '.self::pct($principale['part_commune']).' de son territoire';
+                $fait .= ', dont '.$principale['nom'].' couverte à '.self::pct($principale['part_commune']).' de son territoire';
             }
-            $phrase .= '. ';
+            $faits[] = $fait.'.';
         }
-        $phrase .= 'Les espèces déterminantes (hors espèces confidentielles) sont listées sur cette page ; le descriptif complet (habitats, facteurs d\'évolution) reste sur la fiche INPN.';
+        $faits[] = 'Espèces déterminantes (hors espèces confidentielles) listées sur cette page ; descriptif complet (habitats, facteurs d\'évolution) sur la fiche INPN.';
 
-        return $phrase;
+        return $faits;
     }
 
     /**
@@ -141,29 +153,42 @@ final class Chapeaux
      */
     public static function natura(array $s, int $nbCommunes, ?array $principale): string
     {
+        return implode(' ', self::naturaFaits($s, $nbCommunes, $principale));
+    }
+
+    /**
+     * Faits du chapeau Natura 2000, ordonnés pour une lecture en liste.
+     *
+     * @param  array{code: string, type: ?string, nom: string, superficie_ha: ?float, superficie_ref_ha: ?float, date_designation: ?string, date_modif_geo: ?string}  $s
+     * @param  array{nom: string, part_commune: float}|null  $principale
+     * @return list<string>
+     */
+    public static function naturaFaits(array $s, int $nbCommunes, ?array $principale): array
+    {
         $type = strtoupper((string) ($s['type'] ?? 'SIC'));
-        $phrase = 'Site Natura 2000 ('.$type.') « '.$s['nom'].' » ('.$s['code'].')';
+        $faits = ['Site Natura 2000 ('.$type.') « '.$s['nom'].' » ('.$s['code'].')'];
         if (! empty($s['date_designation'])) {
-            $phrase .= ', désigné le '.self::date($s['date_designation']);
+            $faits[0] .= ', désigné le '.self::date($s['date_designation']);
         }
+        $faits[0] .= '.';
         if (! empty($s['date_modif_geo'])) {
-            $phrase .= ', dernière mise à jour géométrique INPN le '.self::date($s['date_modif_geo']);
+            $faits[] = 'Dernière mise à jour géométrique INPN le '.self::date($s['date_modif_geo']).'.';
         }
-        $phrase .= '. ';
         if ($s['superficie_ha'] !== null) {
-            $phrase .= 'Le site s\'étend sur '.self::ha($s['superficie_ha'])
-                .' — aire géométrique du périmètre officiel, écart de mesure ≈ ± 1 %. ';
+            $faits[] = 'Superficie : '.self::ha($s['superficie_ha'])
+                .' — aire géométrique du périmètre officiel (écart de mesure ≈ ± 1 %).';
         }
         $n = $nbCommunes;
-        $phrase .= 'Il concerne '.$n.' commune'.($n > 1 ? 's' : '').', ';
+        $fait = 'Le site concerne '.$n.' commune'.($n > 1 ? 's' : '');
         if ($principale !== null && $principale['part_commune'] > 0) {
-            $phrase .= 'dont '.$principale['nom'].' pour '.self::pct($principale['part_commune']).' de son territoire. ';
+            $fait .= ', dont '.$principale['nom'].' pour '.self::pct($principale['part_commune']).' de son territoire';
         } else {
-            $phrase .= 'selon le croisement précalculé du portail. ';
+            $fait .= ', selon le croisement précalculé du portail';
         }
-        $phrase .= 'Les habitats et espèces d\'intérêt communautaire du formulaire standard sont listés sur cette page ; le document d\'objectifs (DOCOB) reste consultable sur la fiche INPN.';
+        $faits[] = $fait.'.';
+        $faits[] = 'Habitats et espèces d\'intérêt communautaire du formulaire standard listés sur cette page ; document d\'objectifs (DOCOB) consultable sur la fiche INPN.';
 
-        return $phrase;
+        return $faits;
     }
 
     /**
@@ -175,32 +200,45 @@ final class Chapeaux
      */
     public static function aire(array $a, int $nbCommunes, ?array $principale): string
     {
-        $phrase = 'Aire protégée'.($a['type_nom'] !== null && $a['type_nom'] !== '' ? ' — '.$a['type_nom'] : '')
-            .' « '.$a['nom'].' » ('.$a['id'].')';
+        return implode(' ', self::aireFaits($a, $nbCommunes, $principale));
+    }
+
+    /**
+     * Faits du chapeau d'aire protégée, ordonnés pour une lecture en liste.
+     *
+     * @param  array{id: string, type_nom: ?string, nom: string, superficie_ha: ?float, superficie_ref_ha: ?float, acte: ?string, gestionnaire: ?string, date_crea_sign: ?string, date_modif_geo: ?string}  $a
+     * @param  array{nom: string, part_commune: float}|null  $principale
+     * @return list<string>
+     */
+    public static function aireFaits(array $a, int $nbCommunes, ?array $principale): array
+    {
+        $faits = ['Aire protégée'.($a['type_nom'] !== null && $a['type_nom'] !== '' ? ' — '.$a['type_nom'] : '')
+            .' « '.$a['nom'].' » ('.$a['id'].')'];
         if (! empty($a['date_crea_sign'])) {
-            $phrase .= ', créée ou signée le '.self::date($a['date_crea_sign']);
+            $faits[0] .= ', créée ou signée le '.self::date($a['date_crea_sign']);
         }
+        $faits[0] .= '.';
         if (! empty($a['date_modif_geo'])) {
-            $phrase .= ', dernière mise à jour géométrique INPN le '.self::date($a['date_modif_geo']);
+            $faits[] = 'Dernière mise à jour géométrique INPN le '.self::date($a['date_modif_geo']).'.';
         }
-        $phrase .= '. ';
         if (! empty($a['acte'])) {
-            $phrase .= 'Acte de classement : '.$a['acte'].'. ';
+            $faits[] = 'Acte de classement : '.$a['acte'].'.';
         }
         if (! empty($a['gestionnaire'])) {
-            $phrase .= 'Gestionnaire : '.$a['gestionnaire'].'. ';
+            $faits[] = 'Gestionnaire : '.$a['gestionnaire'].'.';
         }
         if ($a['superficie_ha'] !== null) {
-            $phrase .= 'Périmètre de '.self::ha($a['superficie_ha'])
-                .' — géométrie fine précalculée à ~5 m à l\'import, écart de mesure ≈ ± 1 %. ';
+            $faits[] = 'Périmètre de '.self::ha($a['superficie_ha'])
+                .' — géométrie fine précalculée à ~5 m à l\'import (écart de mesure ≈ ± 1 %).';
         }
         $n = $nbCommunes;
-        $phrase .= 'L\'aire concerne '.$n.' commune'.($n > 1 ? 's' : '').' du référentiel communal';
+        $fait = 'L\'aire concerne '.$n.' commune'.($n > 1 ? 's' : '').' du référentiel communal';
         if ($principale !== null && $principale['part_commune'] > 0) {
-            $phrase .= ', dont '.$principale['nom'].' couverte à '.self::pct($principale['part_commune']).' de son territoire';
+            $fait .= ', dont '.$principale['nom'].' couverte à '.self::pct($principale['part_commune']).' de son territoire';
         }
-        $phrase .= '. Enjeux et habitats : consultez la fiche INPN, jamais rediffusés ici.';
+        $faits[] = $fait.'.';
+        $faits[] = 'Enjeux et habitats : consultez la fiche INPN, jamais rediffusés ici.';
 
-        return $phrase;
+        return $faits;
     }
 }

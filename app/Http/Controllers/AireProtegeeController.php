@@ -83,7 +83,7 @@ class AireProtegeeController extends Controller
         $page = max(1, (int) $request->query('page', '1'));
         $communes = Croisements::communesAirePagine($aire->id, $page, self::PAR_PAGE);
 
-        $chapeau = Chapeaux::aire([
+        $chapeauArgs = [
             'id' => $aire->id,
             'type_nom' => $aire->type_nom,
             'nom' => $aire->nom,
@@ -93,7 +93,8 @@ class AireProtegeeController extends Controller
             'gestionnaire' => $aire->gestionnaire,
             'date_crea_sign' => $aire->date_crea_sign?->toDateString(),
             'date_modif_geo' => $aire->date_modif_geo?->toDateString(),
-        ], $communes['total'], $communes['principale']);
+        ];
+        $chapeau = Chapeaux::aire($chapeauArgs, $communes['total'], $communes['principale']);
 
         $url = route('ap.show', $aire->id);
 
@@ -115,6 +116,7 @@ class AireProtegeeController extends Controller
                 'geojson' => '/geo/ap/'.$aire->id.'.geojson',
             ],
             'chapeau' => $chapeau,
+            'chapeauFaits' => Chapeaux::aireFaits($chapeauArgs, $communes['total'], $communes['principale']),
             'communes' => array_map(fn (array $c) => [
                 'slug' => $c['slug'],
                 'nom' => $c['nom'],

@@ -85,7 +85,7 @@ class NaturaSiteController extends Controller
         $habitats = Especes::habitatsNaturaPagine($site->code, $pageHabitats, self::PAR_PAGE);
         $especes = Especes::especesNaturaPagine($site->code, $pageEspeces, self::PAR_PAGE);
 
-        $chapeau = Chapeaux::natura([
+        $chapeauArgs = [
             'code' => $site->code,
             'type' => $site->type,
             'nom' => $site->nom,
@@ -93,7 +93,8 @@ class NaturaSiteController extends Controller
             'superficie_ref_ha' => $site->superficie_ref_ha,
             'date_designation' => $site->date_designation?->toDateString(),
             'date_modif_geo' => $site->date_modif_geo?->toDateString(),
-        ], $communes['total'], $communes['principale']);
+        ];
+        $chapeau = Chapeaux::natura($chapeauArgs, $communes['total'], $communes['principale']);
 
         $url = route('natura.show', $site->code);
 
@@ -112,6 +113,7 @@ class NaturaSiteController extends Controller
                 'geojson' => '/geo/natura/'.$site->code.'.geojson',
             ],
             'chapeau' => $chapeau,
+            'chapeauFaits' => Chapeaux::naturaFaits($chapeauArgs, $communes['total'], $communes['principale']),
             'communes' => array_map(fn (array $c) => [
                 'slug' => $c['slug'],
                 'nom' => $c['nom'],

@@ -98,7 +98,7 @@ class ZonageController extends Controller
         /** @var Collection<int, Zonage> $enfants */
         $enfants = $zonage->enfants()->orderBy('nom')->get(['id', 'nom', 'famille']);
 
-        $chapeau = Chapeaux::znieff([
+        $chapeauArgs = [
             'id' => $zonage->id,
             'famille' => $zonage->famille,
             'nom' => $zonage->nom,
@@ -106,7 +106,8 @@ class ZonageController extends Controller
             'superficie_ref_ha' => $zonage->superficie_ref_ha,
             'date_crea' => $zonage->date_crea?->toDateString(),
             'date_modif_geo' => $zonage->date_modif_geo?->toDateString(),
-        ], $communes['total'], $communes['principale']);
+        ];
+        $chapeau = Chapeaux::znieff($chapeauArgs, $communes['total'], $communes['principale']);
 
         $url = route('znieff.show', $zonage->id);
 
@@ -132,6 +133,7 @@ class ZonageController extends Controller
                 'geojson' => '/geo/zonages/'.$zonage->famille.'/'.$zonage->id.'.geojson',
             ],
             'chapeau' => $chapeau,
+            'chapeauFaits' => Chapeaux::znieffFaits($chapeauArgs, $communes['total'], $communes['principale']),
             'parent' => $parent !== null ? [
                 'id' => $parent->id,
                 'nom' => $parent->nom,

@@ -10,7 +10,7 @@ import MiniCarte from '../../Components/MiniCarte.vue';
 const props = defineProps({
     meta: { type: Object, required: true },
     site: { type: Object, required: true },
-    chapeau: { type: String, required: true },
+    chapeauFaits: { type: Array, required: true }, // faits du chapeau, affichés en liste
     interets: { type: Array, required: true },
     zonageRefs: { type: Array, required: true },
     strati: { type: Array, required: true },
@@ -45,7 +45,11 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? route('znieff.sho
             <div class="fiche-info">
                 <h1>{{ site.nom }}</h1>
                 <p><span class="hint">Site INPG {{ site.identifiant_metier }}</span></p>
-                <div class="chapeau">{{ chapeau }}</div>
+                <div class="chapeau">
+                    <ul>
+                        <li v-for="(fait, i) in chapeauFaits" :key="i">{{ fait }}</li>
+                    </ul>
+                </div>
                 <div class="plate">
                     <h2 style="border:none; margin-top:0">Caractéristiques</h2>
                     <dl class="kv">

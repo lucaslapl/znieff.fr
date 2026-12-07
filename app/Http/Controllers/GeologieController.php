@@ -81,15 +81,13 @@ class GeologieController extends Controller
             ? Chapeaux::ha((float) $site->superficie_ha)
             : ($site->superficie_saisie !== null ? Chapeaux::ha((float) $site->superficie_saisie).' (saisie INPN)' : null);
 
-        $chapeau = sprintf(
-            'Site INPG %s « %s »%s : %s. %d commune(s) concernée(s), %d intérêt(s) géologique(s) recensé(s).',
-            $site->identifiant_metier,
-            $site->nom,
-            $site->territoire !== 'metrop' ? ' ('.$site->territoire.')' : '',
-            $superficie !== null ? 'Superficie '.$superficie : 'Superficie non renseignée',
-            $communes['total'],
-            count(Inpg::interets($site->id)),
-        );
+        $chapeauFaits = [
+            'Site INPG '.$site->identifiant_metier.' « '.$site->nom.' »'
+                .($site->territoire !== 'metrop' ? ' ('.$site->territoire.')' : '').'.',
+            $superficie !== null ? 'Superficie : '.$superficie.'.' : 'Superficie non renseignée.',
+            $communes['total'].' commune(s) concernée(s), '.count(Inpg::interets($site->id)).' intérêt(s) géologique(s) recensé(s).',
+        ];
+        $chapeau = implode(' ', $chapeauFaits);
 
         return Inertia::render('Geologie/Show', [
             'meta' => [
@@ -128,6 +126,7 @@ class GeologieController extends Controller
                 'geojson' => '/geo/inpg/'.$site->identifiant_metier.'.geojson',
             ],
             'chapeau' => $chapeau,
+            'chapeauFaits' => $chapeauFaits,
             'interets' => Inpg::interets($site->id),
             'zonageRefs' => Inpg::zonageRefs($site->id),
             'strati' => Inpg::strati($site->id),

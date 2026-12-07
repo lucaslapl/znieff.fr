@@ -8,7 +8,7 @@ import MiniCarte from '../../Components/MiniCarte.vue';
 const props = defineProps({
     meta: { type: Object, required: true },
     aire: { type: Object, required: true },
-    chapeau: { type: String, required: true },
+    chapeauFaits: { type: Array, required: true }, // faits du chapeau, affichés en liste
     communes: { type: Array, required: true },
     nbCommunes: { type: Number, required: true },
     pagination: { type: Object, required: true }, // pagination serveur de la liste des communes
@@ -30,7 +30,11 @@ const props = defineProps({
                     <BadgeFamille classe="ap" :label="aire.type_nom" />
                     <span class="hint">{{ aire.id }}</span>
                 </p>
-                <div class="chapeau">{{ chapeau }}</div>
+                <div class="chapeau">
+                    <ul>
+                        <li v-for="(fait, i) in chapeauFaits" :key="i">{{ fait }}</li>
+                    </ul>
+                </div>
                 <div class="plate">
                     <h2 style="border:none; margin-top:0">Caractéristiques</h2>
                     <dl class="kv">

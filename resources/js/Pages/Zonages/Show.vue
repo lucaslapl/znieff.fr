@@ -13,7 +13,7 @@ import MiniCarte from '../../Components/MiniCarte.vue';
 const props = defineProps({
     meta: { type: Object, required: true },
     zonage: { type: Object, required: true },
-    chapeau: { type: String, required: true },
+    chapeauFaits: { type: Array, required: true }, // faits du chapeau, affichés en liste
     parent: { type: Object, default: null },
     enfants: { type: Array, required: true },
     communes: { type: Array, required: true },
@@ -60,7 +60,11 @@ const urlGroupe = (g) => ziggyRoute(
                     <BadgeFamille :classe="zonage.badge" :label="type" />
                     <span class="hint">ID {{ zonage.id }}<template v-if="zonage.num_regional"> · ancien n° {{ zonage.num_regional }}</template></span>
                 </p>
-                <div class="chapeau">{{ chapeau }}</div>
+                <div class="chapeau">
+                    <ul>
+                        <li v-for="(fait, i) in chapeauFaits" :key="i">{{ fait }}</li>
+                    </ul>
+                </div>
                 <div class="plate">
                     <h2 style="border:none; margin-top:0">Caractéristiques</h2>
                     <dl class="kv">

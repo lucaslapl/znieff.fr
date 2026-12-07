@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Importe en production le dump portable généré en local
+ * (portail:export-sql), SANS accès SSH ni client psql/mysql : utile sur
+ * l'hébergement Plesk où l'on ne dispose que du Laravel Toolkit
+ * (artisan/composer/npm).
+ *
+ * Le fichier est lu par buffer et découpé sur les fins d'instruction
+ * (« ;\n ») : jamais chargé en mémoire d'un bloc (dump France entière
+ * ≈ 370 Mo). Chaque instruction est exécutée via DB::unprepared().
+ *
+ * --detach : relance la commande elle-même en arrière-plan
+ * (nohup … &) et rend la main immédiatement — l'import continue même si
+ * la session du toolkit se ferme ; suivi via storage/logs/import-sql.log.
+ *
+ * --dry-run : compte les instructions sans rien exécuter.
+ */
+class PortailImportSqlCommand extends Command
+{
+    protected $signature = 'portail:import-sql
+        {fichier : chemin du dump SQL portable (ex. storage/app/portail/deploy/portail-deploy-pgsql.sql)}
+        {--detach : relancer en arrière-plan (nohup) et rendre la main}
+        {--dry-run : compter les instructions sans exécuter}';
+
+    protected $description = 'Importe le dump SQL portable de déploiement dans la base de production (sans client SQL externe)';
+
+    private const TAILLE_TAMPON = 4 * 1024 * 1024; // 4 Mo
+
+    public function handle(): int
+    {
+        $fichier = (string) $this->argument('fichier');
+
+        if (! is_file($fichier)) {
+            $this->error("Fichier introuvable : {$fichier}");
+
+            return self::FAILURE;
+        }
+
+        if ($this->option('detach')) {
+            $log = storage_path('logs/import-sql.log');
+            $cmd = sprintf(
+                'cd %s && nohup php %s portail:import-sql %s >> %s 2>&1 &',
+                escapeshellarg(base_path()),
+                escapeshellarg(base_path('artisan')),
+                escapeshellarg($fichier),
+                escapeshellarg($log),
+            );
+            exec($cmd);
+            $this->info("Import lancé en arrière-plan — suivi : tail de {$log}");
+
+            return self::SUCCESS;
+        }
+
+        $dryRun = (bool) $this->option('dry-run');
+        $flux = fopen($fichier, 'rb');
+        if ($flux === false) {
+            $this->error("Impossible d'ouvrir : {$fichier}");
+
+            return self::FAILURE;
+        }
+
+        $tampon = '';
+        $nb = 0;
+        $debut = microtime(true);
+        $this->info(sprintf('Import de %s (%s octets)%s…', $fichier, number_format(filesize($fichier)), $dryRun ? ' (dry-run)' : ''));
+
+        while (! feof($flux)) {
+            $tampon .= fread($flux, self::TAILLE_TAMPON);
+            // Découpe sur « ;\n » : fin d'instruction du dump portable.
+            while (($pos = strpos($tampon, ";\n")) !== false) {
+                $instruction = substr($tampon, 0, $pos);
+                $tampon = substr($tampon, $pos + 2);
+                $instruction = trim($instruction);
+                if ($instruction === '' || str_starts_with($instruction, '--') || str_starts_with($instruction, '/*')) {
+                    continue;
+                }
+                $nb++;
+                if (! $dryRun) {
+                    DB::unprepared($instruction);
+                }
+                if ($nb % 500 === 0) {
+                    $this->line(sprintf('  %s instructions… (%.0f s)', number_format($nb), microtime(true) - $debut));
+                }
+            }
+        }
+        fclose($flux);
+
+        // Dernière instruction éventuelle (fin de fichier sans « ;\n »).
+        $reste = trim($tampon);
+        if ($reste !== '' && ! str_starts_with($reste, '--')) {
+            $nb++;
+            if (! $dryRun) {
+                DB::unprepared($reste);
+            }
+        }
+
+        $this->info(sprintf('%s terminé : %s instructions en %.0f s.', $dryRun ? 'Dry-run' : 'Import', number_format($nb), microtime(true) - $debut));
+
+        return self::SUCCESS;
+    }
+}

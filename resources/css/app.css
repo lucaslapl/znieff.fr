@@ -259,13 +259,14 @@ select {
 .searchbar-wrap { position: relative; }
 .searchbar .champ { position: relative; flex: 1 1 260px; display: flex; }
 .searchbar .champ input { flex: 1; width: 100%; }
-.searchbar .champ input[aria-busy="true"] { padding-right: 2.2rem; }
+.searchbar .champ input[aria-busy="true"] { padding-left: 2.4rem; }
 .searchbar .spinner {
-    position: absolute; right: 0.8rem; top: 50%; transform: translateY(-50%);
-    width: 1rem; height: 1rem; pointer-events: none;
-    border: 2px solid var(--bord); border-top-color: var(--vert);
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 1.15rem; height: 1.15rem; pointer-events: none;
+    border: 3px solid rgba(47, 90, 60, 0.25); border-top-color: var(--vert-fonce);
     border-radius: 50%; animation: sb-spin 0.7s linear infinite;
 }
+.searchbar .spinner-gauche { left: 0.75rem; }
 @keyframes sb-spin { to { transform: translateY(-50%) rotate(360deg); } }
 .suggestions {
     position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 60;

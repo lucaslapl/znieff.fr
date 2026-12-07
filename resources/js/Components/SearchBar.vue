@@ -151,8 +151,10 @@ onBeforeUnmount(() => {
                 aria-autocomplete="list"
                 aria-controls="liste-suggestions"
                 :aria-expanded="ouvert"
+                :aria-busy="chargement"
                 autocomplete="off"
             />
+            <span v-if="chargement" class="spinner spinner-gauche" role="status" aria-label="Chargement des suggestions"></span>
             <ul v-if="ouvert && suggestions.length" id="liste-suggestions" class="suggestions" role="listbox" :aria-label="`Suggestions pour « ${q.trim()} »`">
                 <li
                     v-for="(s, i) in suggestions"

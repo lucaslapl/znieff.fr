@@ -15,17 +15,45 @@ class CarteController extends Controller
     /**
      * Carte interactive : surcouches précalculées par département (jamais
      * de calcul en ligne — les fichiers GeoJSON sont générés à l'import).
-     * Sans ?dept=, la page propose le sélecteur ; les surcouches se
-     * chargent pour le département choisi.
+     * La carte est toujours affichée (vue France sans surcouche tant
+     * qu'aucun territoire n'est choisi) ; le sélecteur envoie
+     * ?territoire=dept-XX ou ?territoire=region-XX (?dept= reste accepté
+     * pour les liens existants). Une région charge les surcouches de
+     * tous ses départements présents en base.
      */
     public function index(Request $request): Response
     {
-        $dept = $request->query('dept') !== null ? strtoupper((string) $request->query('dept')) : null;
-        if ($dept !== null && ! array_key_exists($dept, $this->departements())) {
+        $dept = null;
+        $region = null;
+        $territoire = (string) $request->query('territoire', '');
+        if ($territoire !== '') {
+            if (str_starts_with($territoire, 'dept-')) {
+                $dept = strtoupper(substr($territoire, 5));
+            } elseif (str_starts_with($territoire, 'region-')) {
+                $region = strtoupper(substr($territoire, 7));
+            } else {
+                abort(404);
+            }
+        } else {
+            $dept = $request->query('dept') !== null ? strtoupper((string) $request->query('dept')) : null;
+            $region = $request->query('region') !== null ? strtoupper((string) $request->query('region')) : null;
+        }
+        if ($dept !== null && $region !== null) {
+            abort(404); // un seul territoire à la fois
+        }
+
+        $departements = $this->departements();
+        if ($dept !== null && ! array_key_exists($dept, $departements)) {
+            abort(404);
+        }
+        $regions = $this->regionsPresentes($departements);
+        if ($region !== null && ! array_key_exists($region, $regions)) {
             abort(404);
         }
 
-        return Inertia::render('Cartes/Index', $this->props($dept, null, 'Carte interactive du patrimoine naturel'));
+        $deptsActifs = $dept !== null ? [$dept] : ($region !== null ? $regions[$region]['depts'] : []);
+
+        return Inertia::render('Cartes/Index', $this->props($dept, $region, $deptsActifs, null, 'Carte interactive du patrimoine naturel'));
     }
 
     /**
@@ -54,6 +82,8 @@ class CarteController extends Controller
 
         $props = $this->props(
             $dept,
+            null,
+            [$dept],
             ['famille' => $zonage->famille, 'cle' => $zonage->id],
             sprintf('Carte de la ZNIEFF « %s » (%s)', $zonage->nom, $zonage->id),
             route('carte.znieff', $zonage->id)
@@ -71,6 +101,8 @@ class CarteController extends Controller
 
         $props = $this->props(
             $commune->dept,
+            null,
+            [(string) $commune->dept],
             ['famille' => 'commune', 'cle' => $commune->slug],
             sprintf('Carte du patrimoine naturel de %s', $commune->nom),
             route('carte.commune', $commune->slug)
@@ -103,20 +135,64 @@ class CarteController extends Controller
     }
 
     /**
+     * Régions ayant au moins un département présent en base, avec la
+     * liste de ces départements. Le rattachement département → région
+     * vient du référentiel communal (colonne reg_code, AdminExpress COG).
+     *
+     * @param  array<string, string>  $departements
+     * @return array<string, array{code: string, nom: string, depts: list<string>}>
+     */
+    private function regionsPresentes(array $departements): array
+    {
+        $config = array_change_key_case((array) config('portail.regions'), CASE_UPPER);
+        $regParDept = Commune::query()->select('dept', 'reg_code')->distinct()
+            ->get()
+            ->mapWithKeys(fn ($ligne) => [(string) $ligne->dept => strtoupper((string) $ligne->reg_code)])
+            ->all();
+
+        $regions = [];
+        foreach ($departements as $code => $nom) {
+            $reg = $regParDept[$code] ?? null;
+            if ($reg === null || ! isset($config[$reg])) {
+                continue;
+            }
+            if (! isset($regions[$reg])) {
+                $regions[$reg] = ['code' => $reg, 'nom' => $config[$reg], 'depts' => []];
+            }
+            $regions[$reg]['depts'][] = (string) $code;
+        }
+        ksort($regions);
+        foreach ($regions as &$region) {
+            sort($region['depts']);
+        }
+
+        return $regions;
+    }
+
+    /**
+     * @param  list<string>  $deptsActifs
      * @param  array{famille: string, cle: string}|null  $focus
      * @return array<string, mixed>
      */
-    private function props(?string $dept, ?array $focus, string $titre, ?string $canonical = null): array
+    private function props(?string $dept, ?string $region, array $deptsActifs, ?array $focus, string $titre, ?string $canonical = null): array
     {
+        $departements = $this->departements();
+        $canonical ??= $dept !== null
+            ? route('carte.index', ['dept' => $dept])
+            : ($region !== null ? route('carte.index', ['region' => $region]) : route('carte.index'));
+
         return [
             'meta' => [
                 'title' => $titre,
                 'description' => 'Carte interactive du patrimoine naturel officiel : ZNIEFF I et II, sites Natura 2000, aires protégées et contours communaux (surcouches INPN précalculées, fonds OpenStreetMap ou Plan IGN v2, sans clé).',
-                'canonical' => $canonical ?? ($dept === null ? route('carte.index') : route('carte.index', ['dept' => $dept])),
+                'canonical' => $canonical,
             ],
             'dept' => $dept,
-            'deptNom' => $dept !== null ? ($this->departements()[$dept] ?? null) : null,
-            'departements' => $this->departements(),
+            'deptNom' => $dept !== null ? ($departements[$dept] ?? null) : null,
+            'region' => $region,
+            'departements' => $departements,
+            'regions' => $this->regionsPresentes($departements),
+            'deptsActifs' => $deptsActifs,
             'focus' => $focus,
         ];
     }

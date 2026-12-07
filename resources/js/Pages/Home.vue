@@ -26,6 +26,9 @@ const nombre = (n) => n.toLocaleString('fr-FR');
                 les documents de référence.
             </p>
             <SearchBar action="/recherche" placeholder="Nom d'une commune, d'un département, n° de ZNIEFF ou nom d'espèce…" />
+            <p style="margin-top:1.3rem">
+                <Link :href="route('carte.index')" class="btn-cta">Voir la carte du patrimoine naturel par département →</Link>
+            </p>
             <p class="hint">
                 Exemples : « Louviers », « Eure », « 8526 », « Pluvier doré » — la liste des suggestions apparaît dès 3 lettres.
                 <Link :href="route('communes.index')" style="color:#ecd9a8">Parcourir par commune →</Link>

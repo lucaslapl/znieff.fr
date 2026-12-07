@@ -39,6 +39,9 @@ class RechercheController extends Controller
 
     private const PAR_SUGGESTION = 5;
 
+    /** Types de suggestions possibles (liste blanche du paramètre ?types=). */
+    private const TYPES_SUGGESTION = ['dept', 'commune', 'espece', 'espece_sensible', 'znieff', 'natura', 'ap'];
+
     /**
      * Autocomplétion de la searchbar (liste déroulante dynamique) : JSON
      * borné (5 suggestions par section) dès 3 lettres, mis en cache 5 min
@@ -47,6 +50,11 @@ class RechercheController extends Controller
      * sensibilités/confidentielles posé côté requête) et les espèces
      * sensibles SINP par Especes::rechercheEspecesSensibles (nom public
      * uniquement, lien externe INPN, jamais de donnée de présence).
+     *
+     * ?types=espece,espece_sensible restreint la prévisualisation aux
+     * sections demandées (barres des pages de liste : /especes ne suggère
+     * que des espèces, /communes que des communes…). Sans le paramètre :
+     * toutes les sections (searchbar transverse de l'accueil).
      */
     public function suggestions(Request $request): JsonResponse
     {
@@ -56,58 +64,98 @@ class RechercheController extends Controller
             return response()->json(['q' => $q, 'sections' => []]);
         }
 
+        $types = $this->typesDemandes($request->query('types'));
+
         /** @var array<int, array{type: string, label: string, sous: string, url: string}> $sections */
-        $sections = Cache::remember('portail:suggest:'.md5(mb_strtolower($q)), 300, function () use ($q): array {
+        $sections = Cache::remember('portail:suggest:'.md5(mb_strtolower($q).'|'.implode(',', $types ?? self::TYPES_SUGGESTION)), 300, function () use ($q, $types): array {
             $sections = [];
+            $inclus = fn (string $t): bool => $types === null || in_array($t, $types, true);
 
-            $dept = Recherche::deptDuTerme($q);
-            if ($dept !== null) {
-                $sections[] = ['type' => 'dept', 'label' => $dept['nom'].' ('.$dept['code'].')', 'sous' => 'Département — voir ses communes', 'url' => '/communes?dept='.$dept['code']];
+            if ($inclus('dept')) {
+                $dept = Recherche::deptDuTerme($q);
+                if ($dept !== null) {
+                    $sections[] = ['type' => 'dept', 'label' => $dept['nom'].' ('.$dept['code'].')', 'sous' => 'Département — voir ses communes', 'url' => '/communes?dept='.$dept['code']];
+                }
             }
 
-            foreach ($this->communes($q, self::PAR_SUGGESTION) as $c) {
-                $sections[] = ['type' => 'commune', 'label' => $c['nom'], 'sous' => $c['dept'].($c['reg_nom'] !== null ? ' · '.$c['reg_nom'] : '').' · INSEE '.$c['insee'], 'url' => route('commune.show', $c['slug'])];
+            if ($inclus('commune')) {
+                foreach ($this->communes($q, self::PAR_SUGGESTION) as $c) {
+                    $sections[] = ['type' => 'commune', 'label' => $c['nom'], 'sous' => $c['dept'].($c['reg_nom'] !== null ? ' · '.$c['reg_nom'] : '').' · INSEE '.$c['insee'], 'url' => route('commune.show', $c['slug'])];
+                }
             }
 
-            foreach (Especes::rechercheEspeces($q, self::PAR_SUGGESTION) as $e) {
-                $sections[] = [
-                    'type' => 'espece',
-                    'label' => $e['nom'],
-                    'sous' => trim(($e['vern'] !== null ? $e['vern'].' · ' : '').($e['groupe'] ?? '').' · '.$e['nbZonages'].' ZNIEFF'),
-                    'url' => route('espece.show', $e['cd_ref']),
-                ];
+            if ($inclus('espece')) {
+                foreach (Especes::rechercheEspeces($q, self::PAR_SUGGESTION) as $e) {
+                    $sections[] = [
+                        'type' => 'espece',
+                        'label' => $e['nom'],
+                        'sous' => trim(($e['vern'] !== null ? $e['vern'].' · ' : '').($e['groupe'] ?? '').' · '.$e['nbZonages'].' ZNIEFF'),
+                        'url' => route('espece.show', $e['cd_ref']),
+                    ];
+                }
             }
 
             // Espèce sensible (SINP v18) : le NOM est public, on le suggère
             // avec renvoi vers la fiche INPN (lien externe) — jamais de
             // donnée de présence (pas de compteur, pas de fiche interne).
             // Jamais un taxon `confidentielle` (filtre côté requête).
-            foreach (Especes::rechercheEspecesSensibles($q, self::PAR_SUGGESTION) as $e) {
-                $sections[] = [
-                    'type' => 'espece_sensible',
-                    'label' => $e['nom'].($e['vern'] !== null ? ' · '.$e['vern'] : ''),
-                    'sous' => trim(($e['groupe'] ?? '').' · espèce sensible — données de présence non diffusées · fiche INPN ↗'),
-                    'url' => $e['url_inpn'],
-                    'externe' => true,
-                ];
+            if ($inclus('espece_sensible')) {
+                foreach (Especes::rechercheEspecesSensibles($q, self::PAR_SUGGESTION) as $e) {
+                    $sections[] = [
+                        'type' => 'espece_sensible',
+                        'label' => $e['nom'].($e['vern'] !== null ? ' · '.$e['vern'] : ''),
+                        'sous' => trim(($e['groupe'] ?? '').' · espèce sensible — données de présence non diffusées · fiche INPN ↗'),
+                        'url' => $e['url_inpn'],
+                        'externe' => true,
+                    ];
+                }
             }
 
-            foreach ($this->zonages($q, self::PAR_SUGGESTION) as $z) {
-                $sections[] = ['type' => 'znieff', 'label' => $z['nom'], 'sous' => 'ZNIEFF '.($z['famille'] === 'z1' ? 'I' : 'II').' · '.$z['id'], 'url' => route('znieff.show', $z['id'])];
+            if ($inclus('znieff')) {
+                foreach ($this->zonages($q, self::PAR_SUGGESTION) as $z) {
+                    $sections[] = ['type' => 'znieff', 'label' => $z['nom'], 'sous' => 'ZNIEFF '.($z['famille'] === 'z1' ? 'I' : 'II').' · '.$z['id'], 'url' => route('znieff.show', $z['id'])];
+                }
             }
 
-            foreach ($this->natura($q, self::PAR_SUGGESTION) as $s) {
-                $sections[] = ['type' => 'natura', 'label' => $s['nom'], 'sous' => 'Natura 2000 '.$s['type'].' · '.$s['code'], 'url' => route('natura.show', $s['code'])];
+            if ($inclus('natura')) {
+                foreach ($this->natura($q, self::PAR_SUGGESTION) as $s) {
+                    $sections[] = ['type' => 'natura', 'label' => $s['nom'], 'sous' => 'Natura 2000 '.$s['type'].' · '.$s['code'], 'url' => route('natura.show', $s['code'])];
+                }
             }
 
-            foreach ($this->aires($q, self::PAR_SUGGESTION) as $a) {
-                $sections[] = ['type' => 'ap', 'label' => $a['nom'], 'sous' => 'Aire protégée '.$a['type_code'].' · '.$a['id'], 'url' => route('ap.show', $a['id'])];
+            if ($inclus('ap')) {
+                foreach ($this->aires($q, self::PAR_SUGGESTION) as $a) {
+                    $sections[] = ['type' => 'ap', 'label' => $a['nom'], 'sous' => 'Aire protégée '.$a['type_code'].' · '.$a['id'], 'url' => route('ap.show', $a['id'])];
+                }
             }
 
             return $sections;
         });
 
         return response()->json(['q' => $q, 'sections' => $sections]);
+    }
+
+    /**
+     * Types de suggestions demandés (?types=a,b) : intersectés avec la
+     * liste blanche et triés (clé de cache stable). Null si le paramètre
+     * est absent (toutes les sections) ; tableau vide si présent mais
+     * sans aucun type valide (aucune section).
+     *
+     * @return array<int, string>|null
+     */
+    private function typesDemandes(mixed $types): ?array
+    {
+        if (! is_string($types)) {
+            return null;
+        }
+
+        $demandes = array_values(array_intersect(
+            self::TYPES_SUGGESTION,
+            array_map('trim', explode(',', $types)),
+        ));
+        sort($demandes);
+
+        return $demandes;
     }
 
     public function index(Request $request): Response|RedirectResponse

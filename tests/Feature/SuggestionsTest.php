@@ -68,12 +68,48 @@ class SuggestionsTest extends TestCase
         $this->assertSame(route('znieff.show', '230009093'), $zonages[0]['url']);
     }
 
+    public function test_types_restreint_la_previsualisation_a_la_section_demandee(): void
+    {
+        // Barre /especes : uniquement des espèces visibles.
+        $sections = $this->getJson('/recherche/suggestions?q=plu&types=espece')->assertOk()->json('sections');
+        $this->assertNotEmpty($sections);
+        $this->assertSame(['espece'], array_values(array_unique(array_column($sections, 'type'))));
+        $this->assertSame('Pluvialis apricaria', $sections[0]['label']);
+
+        // Barre /communes : uniquement des communes.
+        $sections = $this->getJson('/recherche/suggestions?q=louv&types=commune')->assertOk()->json('sections');
+        $this->assertNotEmpty($sections);
+        $this->assertSame(['commune'], array_values(array_unique(array_column($sections, 'type'))));
+        $this->assertSame(route('commune.show', 'louviers'), $sections[0]['url']);
+
+        // Barre /znieff : uniquement des ZNIEFF.
+        $sections = $this->getJson('/recherche/suggestions?q=8526&types=znieff')->assertOk()->json('sections');
+        $this->assertNotEmpty($sections);
+        $this->assertSame(['znieff'], array_values(array_unique(array_column($sections, 'type'))));
+        $this->assertSame(route('znieff.show', '230009093'), $sections[0]['url']);
+
+        // Barre /especes avec espèce sensible SINP : item « espece_sensible »
+        // seul, lien externe INPN (jamais de fiche interne ni de présence).
+        $sections = $this->getJson('/recherche/suggestions?q=trit&types=espece,espece_sensible')->assertOk()->json('sections');
+        $this->assertSame(['espece_sensible'], array_values(array_unique(array_column($sections, 'type'))));
+        $this->assertTrue($sections[0]['externe']);
+        $this->assertStringStartsWith('https://inpn.mnhn.fr/', $sections[0]['url']);
+
+        // Type inconnu (hors liste blanche) : aucune section.
+        $this->getJson('/recherche/suggestions?q=plu&types=foo')->assertOk()->assertJson(['sections' => []]);
+
+        // Sans types : toutes les sections (searchbar transverse de l'accueil).
+        $sections = $this->getJson('/recherche/suggestions?q=louv')->assertOk()->json('sections');
+        $this->assertContains('commune', array_column($sections, 'type'));
+    }
+
     public function test_espece_confidentielle_jamais_suggeree(): void
     {
         // 999001 Rhinolophus (flag `confidentielle`) : aucune suggestion,
-        // pas même son nom dans l'encadré « espèce sensible ».
+        // pas même son nom dans l'encadré « espèce sensible » — y compris
+        // quand la barre demande explicitement les types espèce.
         foreach (['rhin', '999001'] as $q) {
-            $sections = $this->getJson('/recherche/suggestions?q='.urlencode($q))->assertOk()->json('sections') ?? [];
+            $sections = $this->getJson('/recherche/suggestions?q='.urlencode($q).'&types=espece,espece_sensible')->assertOk()->json('sections') ?? [];
             $this->assertSame([], array_values(array_filter($sections, fn ($s) => $s['type'] === 'espece')));
             $this->assertSame([], array_values(array_filter($sections, fn ($s) => $s['type'] === 'espece_sensible')));
             $this->assertNotContains('/espece/999001', array_column($sections, 'url'));

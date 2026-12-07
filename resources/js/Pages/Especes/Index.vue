@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
+import ListeFiltres from '../../Components/ListeFiltres.vue';
 import ListePager from '../../Components/ListePager.vue';
 
 /**
@@ -36,10 +37,12 @@ defineProps({
             listées ni recherchables.
         </p>
 
-        <form method="get" action="/especes" class="searchbar">
-            <input type="search" name="q" :value="q" placeholder="Nom scientifique ou vernaculaire… (ex. « pluvier », « picus »…)" aria-label="Rechercher une espèce" />
-            <button class="btn" type="submit">Rechercher</button>
-        </form>
+        <ListeFiltres
+            action="/especes"
+            :q="q"
+            placeholder="Nom scientifique ou vernaculaire… (ex. « pluvier », « picus »…)"
+            bouton="Rechercher"
+        />
 
         <div class="plate" style="margin-top:1.2rem">
             <table>

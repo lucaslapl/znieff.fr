@@ -4,6 +4,22 @@ import { Head, Link } from '@inertiajs/vue3';
 defineProps({
     titre: { type: String, default: null },
 });
+
+// Libellés courts des clés de config portail.inpn.versions, pour le
+// footer (la version longue reste affichée à côté).
+const libellesVersions = {
+    znieff: 'ZNIEFF I et II',
+    natura: 'Natura 2000',
+    aires: 'Aires protégées (APA)',
+    adminexpress: 'Communes (IGN)',
+    taxref: 'TAXREF',
+    sensibilite: 'Sensibilité SINP',
+    bdc: 'Statuts BDC',
+    inpg: 'Patrimoine géologique',
+    pdf: 'Fiches ZNIEFF PDF',
+    habref: 'HABREF',
+    organismes: 'Organismes SINP',
+};
 </script>
 
 <template>
@@ -44,17 +60,22 @@ defineProps({
             <div class="inner">
                 <div>
                     <strong>Portail ZNIEFF</strong> · znieff.fr<br />
-                    Proposé par le <a :href="siteUrls.abc" target="_blank" rel="noopener">Observatoire des ABC</a>.
-                    Mêmes principes : faits bruts, sources créditées, jamais d'indicateur composite.
+                    Développé par <a href="https://lucaslaplanche.fr" target="_blank" rel="noopener">Lucas LAPLANCHE</a>.
                 </div>
                 <div>
                     Données ZNIEFF, Natura 2000 et aires protégées : INPN · MNHN (conditions de réutilisation affichées
                     sur chaque fiche et chaque export).<br />
                     Référentiels : IGN, INSEE, geo.api.gouv.fr.<br />
-                    Versions : <template v-for="(ref, source, i) in referentiels" :key="source">{{ ref.version }}<template v-if="ref.importe_le"> ({{ ref.importe_le }})</template>{{ i + 1 < Object.keys(referentiels).length ? ' · ' : '' }}</template>
+                    <strong>Versions des données :</strong>
+                    <ul class="versions">
+                        <li v-for="(ref, source) in referentiels" :key="source">
+                            <b>{{ libellesVersions[source] ?? source }}</b> — {{ ref.version }}<template v-if="ref.importe_le"> (importé le {{ ref.importe_le }})</template>
+                        </li>
+                    </ul>
                 </div>
                 <div>
                     Fait avec sobriété : pas de traceur publicitaire.<br />
+                    Mesure d'audience : <strong>Matomo autohébergé</strong> — aucune donnée transmise à un tiers.<br />
                     Audience anonyme, révocable à tout moment.
                 </div>
             </div>

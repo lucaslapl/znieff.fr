@@ -274,6 +274,8 @@ select {
 footer.site { background: var(--gris-clair); border-top: 1px solid var(--bord); padding: 1.5rem; margin-top: 3rem; font-size: 0.8rem; color: var(--gris); }
 footer.site .inner { max-width: 1060px; margin: 0 auto; display: flex; gap: 2rem; flex-wrap: wrap; justify-content: space-between; }
 footer.site a { color: var(--vert-fonce); }
+footer.site .versions { list-style: none; margin: 0.35rem 0 0; padding: 0; columns: 2; column-gap: 2.5rem; }
+footer.site .versions li { break-inside: avoid; }
 
 .note {
     background: #fdf6e3;

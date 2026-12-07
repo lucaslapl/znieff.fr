@@ -1,0 +1,11 @@
+# Surcouches GeoJSON précalculées : immuables entre deux imports de données.
+# Cache long 30 jours côté navigateur/CDN (servi par Apache — ne PAS ajouter
+# « geojson » à la liste des extensions statiques nginx de Plesk, sinon nginx
+# servirait ces fichiers directement et ce .htaccess serait ignoré).
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresDefault "access plus 30 days"
+</IfModule>
+<IfModule mod_headers.c>
+    Header set Cache-Control "public, immutable, max-age=2592000"
+</IfModule>

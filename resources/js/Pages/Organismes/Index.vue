@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import ListePager from '../../Components/ListePager.vue';
 
@@ -19,13 +19,7 @@ defineProps({
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-            <meta v-if="meta.noindex" name="robots" content="noindex" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › <Link :href="route('donnees.index')">Données &amp; méthodologie</Link> › Organismes SINP</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › <Link :href="route('donnees.index')">Données &amp; méthodologie</Link> › Organismes SINP</p>
         <h1>Organismes adhérents au SINP</h1>
         <p class="lead">
             Producteurs de données du Système d'Information sur la Nature et les Paysages (SINP) :

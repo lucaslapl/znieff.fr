@@ -21,7 +21,9 @@ class AccueilSocleTest extends TestCase
         $reponse->assertOk();
         $reponse->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Home')
-            ->where('pageTitre', 'Portail ZNIEFF — le patrimoine naturel des communes de France'));
+            ->where('meta.title', 'Portail ZNIEFF — le patrimoine naturel des communes de France')
+            ->where('meta.canonical', route('home'))
+            ->has('meta.description'));
     }
 
     public function test_les_sections_sont_declarees_mais_noindex(): void

@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import BadgeFamille from '../../Components/BadgeFamille.vue';
 import MiniCarte from '../../Components/MiniCarte.vue';
@@ -24,12 +24,6 @@ const abUrl = (insee) => `https://observatoire-abc.fr/commune/${insee}`;
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-        </Head>
-
         <div class="fiche-avec-carte">
             <div class="fiche-info">
                 <h1>Patrimoine naturel à {{ commune.nom }} ({{ commune.dept }}, {{ commune.dept_nom }})</h1>

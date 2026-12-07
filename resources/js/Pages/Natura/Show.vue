@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Layout from '../../Components/Layout.vue';
 import BadgeFamille from '../../Components/BadgeFamille.vue';
@@ -43,12 +43,7 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-        </Head>
-
+        
         <div class="fiche-avec-carte">
             <div class="fiche-info">
                 <h1>{{ site.nom }}</h1>

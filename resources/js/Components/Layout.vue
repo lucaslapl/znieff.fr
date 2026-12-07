@@ -1,9 +1,25 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 
-defineProps({
+const props = defineProps({
     titre: { type: String, default: null },
 });
+
+const page = usePage();
+
+// Meta de la page courante (prop `meta` posée par chaque contrôleur) :
+// description, canonical, noindex — centralisées ici pour éviter les
+// doublons de balises <head> entre le layout et les pages. Les pages
+// passent leur meta.title en prop `titre` (suffixé « · Portail ZNIEFF »).
+const meta = computed(() => page.props.meta ?? {});
+const titreDefaut = 'Portail ZNIEFF — patrimoine naturel des communes de France';
+const descriptionDefaut = 'Inventaire ZNIEFF, sites Natura 2000, aires protégées et patrimoine géologique réorganisés par commune, sur toute la France. Données INPN · MNHN.';
+const titreComplet = computed(() => props.titre ? `${props.titre} · Portail ZNIEFF` : (meta.value.title ?? titreDefaut));
+const description = computed(() => meta.value.description ?? descriptionDefaut);
+// og:url : canonical de la fiche, sinon URL absolue de la page courante
+// (prop ziggy.location = $request->url(), partagée par le middleware).
+const ogUrl = computed(() => meta.value.canonical ?? String(page.props.ziggy?.location ?? ''));
 
 // Libellés courts des clés de config portail.inpn.versions, pour le
 // footer (la version longue reste affichée à côté).
@@ -25,7 +41,15 @@ const libellesVersions = {
 <template>
     <div>
         <Head>
-            <title>{{ titre ? `${titre} · Portail ZNIEFF` : 'Portail ZNIEFF — patrimoine naturel des communes de France' }}</title>
+            <title>{{ titreComplet }}</title>
+            <meta name="description" :content="description" />
+            <link v-if="meta.canonical" rel="canonical" :href="meta.canonical" />
+            <meta v-if="meta.noindex" name="robots" content="noindex" />
+            <meta property="og:title" :content="titreComplet" />
+            <meta property="og:description" :content="description" />
+            <meta property="og:url" :content="ogUrl" />
+            <meta name="twitter:title" :content="titreComplet" />
+            <meta name="twitter:description" :content="description" />
         </Head>
 
         <header class="site">

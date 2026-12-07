@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import BadgeFamille from '../../Components/BadgeFamille.vue';
 import SearchBar from '../../Components/SearchBar.vue';
@@ -42,12 +42,7 @@ const abUrl = (insee) => `https://observatoire-abc.fr/commune/${insee}`;
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <meta name="robots" content="noindex" />
-        </Head>
-        <h1>{{ q ? `Résultats de recherche « ${q} »` : 'Rechercher sur le portail' }}</h1>
+                <h1>{{ q ? `Résultats de recherche « ${q} »` : 'Rechercher sur le portail' }}</h1>
         <p class="lead">
             Une commune par son nom (ou son code INSEE, son code postal), une ZNIEFF par son
             identifiant ou son nom, un site Natura 2000, une aire protégée, une espèce par

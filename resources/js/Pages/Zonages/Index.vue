@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import BadgeFamille from '../../Components/BadgeFamille.vue';
 import ListeFiltres from '../../Components/ListeFiltres.vue';
@@ -24,13 +24,7 @@ defineProps({
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-            <meta v-if="meta.noindex" name="robots" content="noindex" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › ZNIEFF</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › ZNIEFF</p>
         <h1>{{ deptNom ? `Zonages ZNIEFF — ${deptNom} (${filtres.dept})` : 'Zonages ZNIEFF' }}</h1>
         <p class="lead">
             Recherche par identifiant, par nom ou par département. Chaque fiche affiche le

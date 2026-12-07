@@ -1,29 +1,56 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import Layout from '../Components/Layout.vue';
 import SearchBar from '../Components/SearchBar.vue';
 
 /**
  * Accueil (itération d) : hero + searchbar (recherche transverse)
- * et compteurs factuels du référentiel courant.
+ * et compteurs factuels du référentiel courant. Le <head> (title,
+ * description, canonical, OG) est centralisé dans le Layout à partir
+ * de la prop meta ; ici seul le JSON-LD WebSite + SearchAction est posé.
  */
 const props = defineProps({
-    pageTitre: { type: String, required: true },
+    meta: { type: Object, required: true },
     stats: { type: Object, required: true },
 });
 
 const nombre = (n) => n.toLocaleString('fr-FR');
+
+// URL de base depuis la prop ziggy partagée (pas de route() global dans un
+// <script setup> : ZiggyVue ne l'injecte que dans les templates — crash SSR).
+const page = usePage();
+const urlBase = String(page.props.ziggy?.url ?? '/').replace(/\/$/, '');
+
+const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Portail ZNIEFF',
+    url: `${urlBase}/`,
+    description: props.meta.description,
+    inLanguage: 'fr',
+    potentialAction: {
+        '@type': 'SearchAction',
+        target: {
+            '@type': 'EntryPoint',
+            urlTemplate: `${urlBase}/recherche?q={q}`,
+        },
+        'query-input': 'required name=q',
+    },
+});
 </script>
 
 <template>
     <Layout :titre="null">
+        <Head>
+            <script type="application/ld+json">{{ jsonLd }}</script>
+        </Head>
         <section class="hero">
-            <h1>Toutes les ZNIEFF de votre commune, sur une seule fiche.</h1>
+            <h1>Explorez le patrimoine naturel de votre territoire en quelques clics.</h1>
             <p>
-                Le portail réorganise l'inventaire ZNIEFF et les sites Natura 2000
-                <strong>par commune</strong>, pas seulement par zone : cherchez votre commune
-                et retrouvez son patrimoine naturel, les périmètres qui la concernent et
-                les documents de référence.
+                ZNIEFF, sites Natura 2000, aires protégées et patrimoine géologique
+                réorganisés <strong>par commune</strong>, pas seulement par zone :
+                cherchez votre commune et retrouvez les périmètres qui la concernent,
+                les espèces et habitats recensés et les documents de référence.
             </p>
             <SearchBar action="/recherche" placeholder="Nom d'une commune, d'un département, n° de ZNIEFF ou nom d'espèce…" />
             <p style="margin-top:1.3rem">

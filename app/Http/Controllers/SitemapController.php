@@ -129,8 +129,18 @@ class SitemapController extends Controller
      */
     public function robots(): Response
     {
+        // /recherche et les résultats filtrés (?q=) sont noindex : on bloque
+        // aussi leur crawl (budget de crawl). Idem pour l'autocomplétion JSON
+        // (/recherche/suggestions), les exports (?export=) et les pages de
+        // pagination (?page=, ?page_especes=, ?groupe= — canonicalisées vers
+        // la première page).
         $contenu = "User-agent: *\n"
             ."Disallow: /recherche\n"
+            ."Disallow: /*?q=\n"
+            ."Disallow: /*?export=\n"
+            ."Disallow: /*?page=\n"
+            ."Disallow: /*?page_especes=\n"
+            ."Disallow: /*?groupe=\n"
             .'Sitemap: '.url('/sitemap.xml')."\n";
 
         return response($contenu, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);

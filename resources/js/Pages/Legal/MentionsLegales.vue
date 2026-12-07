@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 
 /**
@@ -13,12 +13,7 @@ const props = defineProps({
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › Mentions légales</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › Mentions légales</p>
         <h1>Mentions légales</h1>
 
         <h2>Éditeur du site</h2>

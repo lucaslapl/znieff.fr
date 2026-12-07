@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import ListePager from '../../Components/ListePager.vue';
 
@@ -20,13 +20,7 @@ const optionsTypo = Object.entries(typologies).map(([code, nom]) => ({ code, nom
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-            <meta v-if="meta.noindex" name="robots" content="noindex" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › Habitats (HABREF)</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › Habitats (HABREF)</p>
         <h1>Habitats — référentiel HABREF (MNHN)</h1>
         <p class="lead">
             Unités du référentiel national des habitats HABREF v7.0 (INPN · MNHN) importées pour le

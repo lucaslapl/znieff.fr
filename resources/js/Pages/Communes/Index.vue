@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import ListeFiltres from '../../Components/ListeFiltres.vue';
 import ListePager from '../../Components/ListePager.vue';
@@ -35,13 +35,7 @@ const abUrl = (insee) => `https://observatoire-abc.fr/commune/${insee}`;
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-            <meta v-if="meta.noindex" name="robots" content="noindex" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › Communes</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › Communes</p>
         <h1>{{ deptNom ? `Communes de ${deptNom} (${filtres.dept})` : 'Rechercher une commune' }}</h1>
         <p class="lead">
             Recherche par nom, code INSEE ou code postal. Filtres possibles : département, région,

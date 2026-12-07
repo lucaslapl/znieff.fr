@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Layout from '../../Components/Layout.vue';
 import ListePager from '../../Components/ListePager.vue';
@@ -42,12 +42,7 @@ const estListeRouge = (s, g) => s.code !== null && estStatutListeRouge(s.type, g
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-        </Head>
-
+        
         <div class="fiche-info">
             <h1>
                 <template v-if="espece.vern">{{ espece.vern }} <em>({{ espece.nom }})</em></template>

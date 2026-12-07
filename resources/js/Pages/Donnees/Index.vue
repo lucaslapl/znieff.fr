@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Layout from '../../Components/Layout.vue';
 
@@ -58,12 +58,7 @@ const sources = computed(() => Object.entries(versions.value).map(([cle, v]) => 
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › Données &amp; méthodologie</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › Données &amp; méthodologie</p>
         <h1>Données &amp; méthodologie</h1>
         <p class="lead">
             Faits bruts sourcés, jamais d'indicateur composite : chaque donnée affichée

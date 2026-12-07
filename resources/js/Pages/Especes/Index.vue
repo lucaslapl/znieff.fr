@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import ListeFiltres from '../../Components/ListeFiltres.vue';
 import ListePager from '../../Components/ListePager.vue';
@@ -21,13 +21,7 @@ defineProps({
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-            <meta v-if="meta.noindex" name="robots" content="noindex" />
-        </Head>
-
+        
         <h1>{{ q ? `Espèces « ${q} »` : 'Espèces du portail' }}</h1>
         <p class="lead">
             Espèces du référentiel INPN (TAXREF) ayant une fiche publique sur le portail :

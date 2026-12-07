@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Layout from '../../Components/Layout.vue';
 import ListePager from '../../Components/ListePager.vue';
@@ -31,12 +31,7 @@ const onlySites = ['sites', 'nbSites', 'paginationSites'];
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › <Link href="/habitats">Habitats (HABREF)</Link> › {{ habitat.nom_fr }}</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › <Link href="/habitats">Habitats (HABREF)</Link> › {{ habitat.nom_fr }}</p>
         <h1>{{ habitat.nom_fr }}</h1>
         <p class="lead">
             {{ habitat.typo }}<template v-if="habitat.lb_code"> — code <strong>{{ habitat.lb_code }}</strong></template>

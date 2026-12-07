@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import BadgeFamille from '../../Components/BadgeFamille.vue';
 import ListeFiltres from '../../Components/ListeFiltres.vue';
@@ -27,13 +27,7 @@ const types = Object.fromEntries(props.apTypes.map((t) => [t.code, t.nom]));
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-            <meta v-if="meta.noindex" name="robots" content="noindex" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › Aires protégées</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › Aires protégées</p>
         <h1>{{ deptNom ? `Aires protégées — ${deptNom} (${filtres.dept})` : 'Aires protégées' }}</h1>
         <p class="lead">
             Réserves naturelles nationales et régionales, arrêtés préfectoraux de protection,

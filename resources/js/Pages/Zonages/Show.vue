@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 // route() dans un <script setup> : import explicite depuis le package Ziggy
 // (ZiggyVue n'injecte route() que dans les templates) + config passée depuis
@@ -47,12 +47,7 @@ const urlGroupe = (g) => ziggyRoute(
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-        </Head>
-
+        
         <div class="fiche-avec-carte">
             <div class="fiche-info">
                 <h1>{{ zonage.nom }}</h1>

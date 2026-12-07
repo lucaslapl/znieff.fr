@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import Layout from '../../Components/Layout.vue';
 import BadgeFamille from '../../Components/BadgeFamille.vue';
 import ListeFiltres from '../../Components/ListeFiltres.vue';
@@ -23,13 +23,7 @@ defineProps({
 
 <template>
     <Layout :titre="meta.title">
-        <Head>
-            <title>{{ meta.title }} · Portail ZNIEFF</title>
-            <meta name="description" :content="meta.description" />
-            <link rel="canonical" :href="meta.canonical" />
-            <meta v-if="meta.noindex" name="robots" content="noindex" />
-        </Head>
-        <p class="breadcrumb"><Link href="/">Accueil</Link> › Natura 2000</p>
+                <p class="breadcrumb"><Link href="/">Accueil</Link> › Natura 2000</p>
         <h1>{{ deptNom ? `Sites Natura 2000 — ${deptNom} (${filtres.dept})` : 'Sites Natura 2000' }}</h1>
         <p class="lead">
             Sites d'importance communautaire (SIC) et zones de protection spéciale (ZPS),

@@ -137,6 +137,10 @@ class SeoSitemapTest extends TestCase
         $reponse->assertOk();
         $contenu = $reponse->getContent();
         $this->assertStringContainsString('Disallow: /recherche', $contenu);
+        // Budget de crawl : API de suggestions, exports, filtres noindex et pagination.
+        $this->assertStringContainsString('Disallow: /*?q=', $contenu);
+        $this->assertStringContainsString('Disallow: /*?export=', $contenu);
+        $this->assertStringContainsString('Disallow: /*?page=', $contenu);
         $this->assertStringContainsString('Sitemap: '.url('/sitemap.xml'), $contenu);
     }
 }

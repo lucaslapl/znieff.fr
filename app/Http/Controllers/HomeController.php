@@ -6,6 +6,7 @@ use App\Models\AireProtegee;
 use App\Models\Commune;
 use App\Models\NaturaSite;
 use App\Models\Zonage;
+use App\Support\Chapeaux;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,7 +24,13 @@ class HomeController extends Controller
     public function index(): Response
     {
         return Inertia::render('Home', [
-            'pageTitre' => 'Portail ZNIEFF — le patrimoine naturel des communes de France',
+            'meta' => [
+                'title' => 'Portail ZNIEFF — le patrimoine naturel des communes de France',
+                'description' => Chapeaux::meta(
+                    'Inventaire ZNIEFF, sites Natura 2000, aires protégées et patrimoine géologique réorganisés par commune sur toute la France : cherchez votre commune et retrouvez son patrimoine naturel, les périmètres qui la concernent, les espèces et habitats recensés. Données INPN · MNHN.'
+                ),
+                'canonical' => route('home'),
+            ],
             'stats' => $this->stats(),
         ]);
     }

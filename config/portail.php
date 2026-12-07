@@ -117,7 +117,10 @@ return [
     | calculées à la volée). Tolérances de simplification en mètres,
     | calibrées sur la précision de saisie des sources :
     | ZNIEFF II 55 m · ZNIEFF I 20 m · Natura 25 m · AP ~5 m · communes 100 m.
-    | Zones < 1 ha (mares…) : rendu par point, superficie conservée en props.
+    | Zones < 1 ha (mares…) : rendu par point sur les surcouches
+    | départementales (superficie conservée en props) ; les fiches objet
+    | conservent le contour avec une tolérance affinée
+    | (simplification_petite_zone_m).
     */
     'geojson' => [
         'dir' => public_path('geo'),
@@ -129,6 +132,7 @@ return [
             'inpg' => 10,
             'communes' => 100,
         ],
+        'simplification_petite_zone_m' => 2,
         'decimales' => 5,
         'seuil_point_ha' => 1.0,
     ],

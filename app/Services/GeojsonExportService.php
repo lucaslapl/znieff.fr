@@ -26,8 +26,10 @@ use Illuminate\Support\Facades\Schema;
  *
  * Tolérances de simplification calibrées sur la précision de saisie
  * (config portail.geojson) : ZNIEFF II 55 m, ZNIEFF I 20 m, Natura 25 m,
- * AP ~5 m, communes 100 m. Zones < 1 ha : rendu par point (superficie
- * conservée en propriétés) — pas de perte visible au 1/25 000.
+ * AP ~5 m, communes 100 m. Zones < 1 ha : rendu par point sur les
+ * surcouches départementales (superficie conservée en propriétés) —
+ * pas de perte visible au 1/25 000 ; les fichiers objet (fiches)
+ * conservent le contour avec une tolérance affinée.
  */
 class GeojsonExportService
 {
@@ -239,6 +241,11 @@ class GeojsonExportService
      * Fichier objet d'une zone (fiches ZNIEFF/Natura/AP/INPG). Pour
      * l'INPG, $id est l'id de staging (id_site_inpg numérique) — le
      * fichier est écrit sous l'identifiant métier, clé d'URL de la fiche.
+     *
+     * La fiche étant cadrée sur la zone, on exporte TOUJOURS le contour
+     * (jamais de point comme sur les surcouches départementales), avec
+     * une tolérance de simplification affinée sous le seuil point pour
+     * ne pas faire s'évaporer les petites zones (mares…).
      */
     public function objet(string $famille, string $id): bool
     {
@@ -246,14 +253,14 @@ class GeojsonExportService
         $staging = self::STAGING[$famille];
         $tolerance = (float) config("portail.geojson.simplification.{$this->cleTolerance($famille)}");
         $seuilPoint = (float) config('portail.geojson.seuil_point_ha');
+        $tolerancePetite = (float) config('portail.geojson.simplification_petite_zone_m');
         $decimales = (int) config('portail.geojson.decimales');
 
         $ligne = DB::selectOne(
             'SELECT '.$this->colonneIdentifiant($famille).' AS id, z.nom, ROUND(z.superficie_calc_ha::numeric, 2) AS superficie_ha,'
-            ." CASE WHEN z.superficie_calc_ha < {$seuilPoint}"
-            ."   THEN ST_AsGeoJSON(ST_Transform(ST_PointOnSurface(z.geom), 4326), {$decimales})"
-            ."   ELSE ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom, {$tolerance}), 4326), {$decimales})"
-            .' END AS geometry'
+            .' ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom,'
+            ."   CASE WHEN z.superficie_calc_ha < {$seuilPoint} THEN {$tolerancePetite} ELSE {$tolerance} END"
+            ."), 4326), {$decimales}) AS geometry"
             .' FROM '.$this->fromAvecCle($famille, $staging).' WHERE z.famille = ? AND z.id = ?',
             [$famille, $id]
         );

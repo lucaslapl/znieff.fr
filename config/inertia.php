@@ -25,7 +25,9 @@ return [
 
         'ensure_bundle_exists' => (bool) env('INERTIA_SSR_ENSURE_BUNDLE_EXISTS', true),
 
-        'node_bin' => env('INERTIA_SSR_NODE_BIN'),
+        // SSR_NODE_BIN (nom historique du .env.example) prioritaire,
+        // INERTIA_SSR_NODE_BIN accepté en secours.
+        'node_bin' => env('SSR_NODE_BIN') ?: env('INERTIA_SSR_NODE_BIN'),
 
     ],
 

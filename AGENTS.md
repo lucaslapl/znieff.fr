@@ -167,6 +167,15 @@ docker compose exec app php artisan portail:export-sql     # storage/app/portail
   partiellement créées en base PostGIS : reprendre par un
   `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` **puis recréer
   l'extension** `postgis` (le DROP l'emporte aussi).
+- **Un seul import à la fois sur la base locale** : ne jamais lancer deux
+  `portail:import-inpn` en parallèle (même `--source` différent) — ils se
+  bloquent mutuellement (deadlock Postgres, violations de FK) et laissent la
+  base incohérente. Et ne jamais lancer d'import `--dept=…` pendant un import
+  France entière : le `--dept` est destructif, il vide les tables pour ne
+  garder que le département (les fiches des autres zones passent en 404).
+  Pour remettre la France entière après un import `--dept` : relancer
+  `portail:import-inpn --source=all` **sans** `--dept`, seul, et vérifier
+  `SELECT count(*) FROM zonages;` (~20 078 zones).
 - GPKG AP : jamais accumuler les géométries en mémoire (sig_metrop.gpkg =
   148 Mo doublé en hex) — déverser par lots de 50.
 - FK auto-référente `zonages.id_parent` : jamais dans le gros `INSERT`

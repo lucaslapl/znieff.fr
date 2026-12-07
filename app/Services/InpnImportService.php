@@ -32,6 +32,22 @@ class InpnImportService
 {
     private const TERRITOIRES = ['GLP', 'GUF', 'MYT', 'REU', 'SPM', 'NCL', 'MTQ', 'MAF', 'PYF', 'TADL', 'SUBANT', 'BLM', 'CLI', 'EPA'];
 
+    /**
+     * SRS des shapefiles ZNIEFF par territoire ultramarin. Leurs coordonnées
+     * (UTM/RGF, en mètres) passaient le test « bbox > 360 » de srsDetecte et
+     * étaient prises pour du Lambert-93 : les zones OM étaient reprojetées
+     * au large de l'Afrique. La métropole (préfixe absent) reste détectée
+     * par bbox (Lambert-93, ou WGS84 si degrés).
+     */
+    private const ZNIEFF_SRS_OM = [
+        'glp' => 32620,  // WGS84 UTM 20N
+        'guf' => 2972,   // RGFG95 UTM 22N
+        'mtq' => 32620,  // WGS84 UTM 20N
+        'myt' => 32738,  // WGS84 UTM 38S
+        'reu' => 2975,   // RGR92 UTM 40S
+        'spm' => 32621,  // WGS84 UTM 21N
+    ];
+
     /** Taille des lots d'insertion (REF_ESPECE.csv fait ~2,1 M de lignes). */
     private const BATCH = 500;
 
@@ -478,7 +494,7 @@ class InpnImportService
 
                 continue;
             }
-            $srs = $this->srsDetecte($reader);
+            $srs = self::ZNIEFF_SRS_OM[$territoire] ?? $this->srsDetecte($reader);
 
             foreach ($reader->records() as $enregistrement) {
                 $id = trim($enregistrement['attrs']['ID_MNHN'] ?? '');
@@ -975,6 +991,10 @@ class InpnImportService
         $ids = $this->perimetre('portail_tmp_apa', $dept, array_map('strval', array_keys($seen)));
         $this->ecrireAires($seen, $ids);
         $croisement = $this->spatial->croiser('ap_communes', 'ap_id', 'portail_tmp_apa');
+        // Croisement AP × zonages (fiche AP : zonages recoupant l'aire et
+        // habitats FSD des sites Natura 2000 recoupant l'aire) — seulement
+        // si les stagings ZNIEFF/Natura de la même commande sont là.
+        $croisementsZonages = $this->spatial->croiserAiresZonages();
         $this->spatial->reporterMesures('aires_protegees', 'id', 'portail_tmp_apa');
         $this->registrer('aires', count($ids));
 
@@ -995,6 +1015,8 @@ class InpnImportService
             'geometries' => $nbGeom,
             'intersections' => $croisement['nb'],
             'communes_manquantes' => $croisement['communes_manquantes'],
+            'ap_zonages' => $croisementsZonages['ap_zonages'],
+            'ap_natura' => $croisementsZonages['ap_natura'],
             'geojson' => $fichiersGeojson,
             'ignores' => $ignores,
             'spatial' => true,

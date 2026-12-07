@@ -81,6 +81,12 @@ class GeologieController extends Controller
             ? Chapeaux::ha((float) $site->superficie_ha)
             : ($site->superficie_saisie !== null ? Chapeaux::ha((float) $site->superficie_saisie).' (saisie INPN)' : null);
 
+        // Nettoyage des valeurs INPN contenant des sauts de ligne encodés « /n »
+        // (ex. « Aucune/nAucune » → « Aucune »).
+        $menaceAnthrop = $site->menace_anthrop !== null && $site->menace_anthrop !== ''
+            ? self::nettoyerSautsLigne((string) $site->menace_anthrop)
+            : null;
+
         $chapeauFaits = [
             'Site INPG '.$site->identifiant_metier.' « '.$site->nom.' »'
                 .($site->territoire !== 'metrop' ? ' ('.$site->territoire.')' : '').'.',
@@ -113,7 +119,7 @@ class GeologieController extends Controller
                 'rarete' => $site->rarete !== null && $site->rarete !== '' ? (string) $site->rarete : null,
                 'comment_eval' => $site->comment_eval !== null && $site->comment_eval !== '' ? (string) $site->comment_eval : null,
                 'vuln_nat' => $site->vuln_nat !== null && $site->vuln_nat !== '' ? (string) $site->vuln_nat : null,
-                'menace_anthrop' => $site->menace_anthrop !== null && $site->menace_anthrop !== '' ? (string) $site->menace_anthrop : null,
+                'menace_anthrop' => $menaceAnthrop,
                 'suivi_protec' => $site->suivi_protec !== null && $site->suivi_protec !== '' ? (string) $site->suivi_protec : null,
                 'comment_gnrl_menace' => $site->comment_gnrl_menace !== null && $site->comment_gnrl_menace !== '' ? (string) $site->comment_gnrl_menace : null,
                 'date_crea_site' => $site->date_crea_site !== null ? Chapeaux::date((string) $site->date_crea_site) : null,
@@ -141,6 +147,19 @@ class GeologieController extends Controller
             'nbCommunes' => $communes['total'],
             'pagination' => $this->paginationFiche('geologie.show', ['id' => $site->identifiant_metier], $communes['page'], self::PAR_PAGE, $communes['total']),
         ]);
+    }
+
+    /**
+     * Nettoie les sauts de ligne encodés « /n » dans les valeurs INPN et
+     * déduplique les segments identiques (ex. « Aucune/nAucune » → « Aucune »).
+     */
+    private static function nettoyerSautsLigne(string $texte): string
+    {
+        $segments = preg_split('/\/n+/', $texte) ?: [];
+        $segments = array_values(array_unique(array_map('trim', $segments)));
+        $segments = array_filter($segments, fn ($s) => $s !== '');
+
+        return implode(', ', $segments);
     }
 
     /**

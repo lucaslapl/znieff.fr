@@ -53,7 +53,6 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? route('znieff.sho
                 <div class="plate">
                     <h2 style="border:none; margin-top:0">Caractéristiques</h2>
                     <dl class="kv">
-                        <dt>Superficie</dt><dd>{{ site.superficie_ha }}<template v-if="site.unite_superficie"> ({{ site.unite_superficie }})</template><small v-if="site.justif_superficie"> — {{ site.justif_superficie }}</small></dd>
                         <dt v-if="site.etat">État général</dt><dd v-if="site.etat">{{ site.etat }}</dd>
                         <dt v-if="site.rarete">Rareté</dt><dd v-if="site.rarete">{{ site.rarete }}</dd>
                         <dt v-if="site.phenom_geol">Phénomène géologique</dt><dd v-if="site.phenom_geol">{{ site.phenom_geol }}</dd>
@@ -61,7 +60,7 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? route('znieff.sho
                         <dt v-if="typologies.length > 0">Typologie</dt><dd v-if="typologies.length > 0">{{ typologies.join(', ') }}</dd>
                         <dt v-if="site.gilges">Gîtes</dt><dd v-if="site.gilges">{{ site.gilges }}</dd>
                         <dt v-if="lieudits.length > 0">Lieux-dits</dt><dd v-if="lieudits.length > 0">{{ lieudits.join(', ') }}</dd>
-                        <dt v-if="site.date_crea_site">Première visite</dt><dd v-if="site.date_crea_site">{{ site.date_crea_site }}</dd>
+                        <dt v-if="site.date_crea_site">Fiche créée le</dt><dd v-if="site.date_crea_site">{{ site.date_crea_site }}</dd>
                         <dt v-if="site.date_der_visite">Dernière visite</dt><dd v-if="site.date_der_visite">{{ site.date_der_visite }}</dd>
                         <dt v-if="site.date_modif">Dernière modification</dt><dd v-if="site.date_modif">{{ site.date_modif }}</dd>
                         <dt v-if="site.ref_carto">Carte géologique</dt><dd v-if="site.ref_carto">{{ site.ref_carto }}</dd>
@@ -160,7 +159,14 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? route('znieff.sho
         </div>
 
         <div v-if="documents.length > 0" class="plate">
-            <h2 style="border:none; margin-top:0">Documents ({{ documents.length }})</h2>
+            <h2 style="border:none; margin-top:0">Documents référencés ({{ documents.length }})</h2>
+            <p class="hint">
+                Ces documents (photographies, cartes) sont référencés dans la fiche INPG du site,
+                mais les fichiers eux-mêmes ne sont pas diffusés publiquement par l'INPN :
+                ils ne sont donc pas affichés ici. Consultez la
+                <a :href="site.url_inpn" target="_blank" rel="noopener">fiche INPN ↗</a>
+                pour les visualiser.
+            </p>
             <ul class="communes-liste">
                 <li v-for="(d, idx) in documents" :key="idx">
                     <strong v-if="d.lb_doc">{{ d.lb_doc }}</strong><span v-if="d.type_doc" class="hint"> — {{ d.type_doc }}</span>

@@ -79,6 +79,7 @@ final class Inpg
     public static function interets(string $siteId): array
     {
         return DB::table('inpg_interets')->where('site_id', $siteId)
+            ->where('interet', '!=', '')
             ->orderBy('interet_sup')->orderBy('interet')
             ->get(['interet', 'interet_sup', 'justif'])
             ->map(fn ($r) => [
@@ -130,6 +131,7 @@ final class Inpg
     public static function strati(string $siteId): array
     {
         return DB::table('inpg_strati')->where('site_id', $siteId)
+            ->distinct()
             ->orderBy('age_sup')->orderBy('strati')
             ->get(['strati', 'age_inf', 'age_sup'])
             ->map(fn ($r) => [
@@ -170,6 +172,7 @@ final class Inpg
     {
         return DB::table('inpg_notes')->where('site_id', $siteId)
             ->whereNotNull('note')->where('note', '!=', '')
+            ->where('note', '!=', '0')
             ->orderBy('type_note')
             ->get(['type_note', 'note', 'note_pond'])
             ->map(fn ($r) => [

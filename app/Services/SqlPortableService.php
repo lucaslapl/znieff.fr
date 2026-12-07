@@ -27,17 +27,38 @@ class SqlPortableService
         'referentiel_imports',
         'communes',
         'zonages',            // id_parent omis des INSERT (voir ci-dessous)
+        'natura_sites',
+        'aires_protegees',
+        'sensibilite_mtd',    // parent de sensibilite_especes (cd_sens_mtd)
+        'sensibilite_especes',
+        'taxons_ref',
+        'espece_statuts',
         'znieff_especes',
+        'znieff_pdfs',
         'commune_communes',
         'zonage_communes',
-        'natura_sites',
+        'natura_communes',
         'natura_especes',
         'natura_habitats',
-        'natura_communes',
-        'aires_protegees',
         'ap_communes',
         'ap_zonages',
         'ap_natura',
+        'habref_habitats',
+        'habref_corresp',
+        'habref_taxons',
+        'inpg_sites',         // parent des 12 tables inpg_* (site_id)
+        'inpg_accessibilites',
+        'inpg_biblio',
+        'inpg_cartes',
+        'inpg_communes',
+        'inpg_documents',
+        'inpg_interets',
+        'inpg_lieudits',
+        'inpg_notes',
+        'inpg_strati',
+        'inpg_typologies',
+        'inpg_zonage_ref',
+        'organismes',
     ];
 
     /**
@@ -51,6 +72,8 @@ class SqlPortableService
         'znieff_especes' => ['determinante', 'confidentielle'],
         'natura_especes' => ['annexe_ii', 'annexe_1', 'prioritaire'],
         'natura_habitats' => ['prioritaire'],
+        'taxons_ref' => ['present_om'],
+        'habref_habitats' => ['france'],
     ];
 
     /**

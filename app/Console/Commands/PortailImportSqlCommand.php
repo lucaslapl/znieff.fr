@@ -76,10 +76,20 @@ class PortailImportSqlCommand extends Command
 
         while (! feof($flux)) {
             $tampon .= fread($flux, self::TAILLE_TAMPON);
-            // Découpe sur « ;\n » : fin d'instruction du dump portable.
-            while (($pos = strpos($tampon, ";\n")) !== false) {
+            // Découpe sur « ;\n » suivi d'un début d'instruction SQL : les
+            // valeurs textuelles (descriptions INPG…) peuvent contenir un
+            // « ;\n » interne — on ne coupe que devant un mot-clé.
+            $offset = 0;
+            while (($pos = strpos($tampon, ";\n", $offset)) !== false) {
+                $suite = substr($tampon, $pos + 2, 16);
+                if (! preg_match('/^(INSERT INTO|DELETE FROM|UPDATE |SET |COMMIT|BEGIN|CREATE|DROP|ALTER|--|\/\*)/i', ltrim($suite))) {
+                    $offset = $pos + 2;
+
+                    continue;
+                }
                 $instruction = substr($tampon, 0, $pos);
                 $tampon = substr($tampon, $pos + 2);
+                $offset = 0;
                 $instruction = trim($instruction);
                 if ($instruction === '' || str_starts_with($instruction, '--') || str_starts_with($instruction, '/*')) {
                     continue;
@@ -92,6 +102,8 @@ class PortailImportSqlCommand extends Command
                     $this->line(sprintf('  %s instructions… (%.0f s)', number_format($nb), microtime(true) - $debut));
                 }
             }
+            // Le tampon garde tel quel : les « ;\n » non suivis d'un mot-clé
+            // appartiennent à l'instruction en cours (valeurs textuelles).
         }
         fclose($flux);
 

@@ -40,6 +40,27 @@ class SeoSitemapTest extends TestCase
     }
 
     // ------------------------------------------------------------------
+    // Pages légales
+    // ------------------------------------------------------------------
+
+    public function test_les_pages_legales_sont_rendues_et_indexables(): void
+    {
+        $mentions = $this->get('/mentions-legales');
+        $mentions->assertOk();
+        $mentions->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Legal/MentionsLegales')
+            ->where('meta.title', 'Mentions légales')
+            ->where('meta.canonical', route('legal.mentions')));
+
+        $confidentialite = $this->get('/confidentialite');
+        $confidentialite->assertOk();
+        $confidentialite->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Legal/Confidentialite')
+            ->where('meta.title', 'Politique de confidentialité')
+            ->where('meta.canonical', route('legal.confidentialite')));
+    }
+
+    // ------------------------------------------------------------------
     // Sitemap
     // ------------------------------------------------------------------
 
@@ -85,7 +106,14 @@ class SeoSitemapTest extends TestCase
     {
         $xml = $this->get('/sitemaps/pages-1.xml')->getContent();
 
-        foreach ([route('home'), route('donnees.index'), route('carte.index'), route('communes.index')] as $url) {
+        foreach ([
+            route('home'),
+            route('donnees.index'),
+            route('legal.mentions'),
+            route('legal.confidentialite'),
+            route('carte.index'),
+            route('communes.index'),
+        ] as $url) {
             $this->assertStringContainsString($url, $xml);
         }
         // les 102 départements du COG sont explorables depuis le plan

@@ -4,9 +4,9 @@ import { computed } from 'vue';
 import Layout from '../../Components/Layout.vue';
 
 /**
- * Données & méthodologie (itération e) — gabarit du prototype, avec
- * les versions réelles des référentiels (props partagées
- * site.referentiels : version, date d'import, nombre d'entités).
+ * Données & méthodologie — sources et versions des référentiels
+ * (props partagées site.referentiels : version, date d'import, nombre
+ * d'entités), limites du portail et conditions de réutilisation INPN.
  */
 const page = usePage();
 
@@ -16,17 +16,40 @@ const props = defineProps({
 
 const versions = computed(() => page.props.site?.referentiels ?? {});
 
-// Libellés des sources (clés de config portail.inpn.versions).
+// Libellés et producteurs des jeux de données (clés de config
+// portail.inpn.versions).
 const libelles = {
-    znieff: 'Inventaire ZNIEFF (types I et II), INPN · MNHN',
-    natura: 'Sites Natura 2000, INPN · MNHN',
-    aires: "Catalogue « Espaces protégés » (APA-INPN), MNHN",
-    adminexpress: 'Contours communaux et superficie, IGN (AdminExpress)',
+    znieff: 'Inventaire ZNIEFF (types I et II)',
+    natura: 'Sites Natura 2000',
+    aires: 'Aires protégées (catalogue APA)',
+    adminexpress: 'Contours et superficies des communes (AdminExpress)',
+    taxref: 'Référentiel taxonomique TAXREF',
+    sensibilite: 'Niveaux de sensibilité des espèces (SINP)',
+    bdc: 'Statuts de conservation (BDC)',
+    inpg: 'Patrimoine géologique (INPG)',
+    pdf: 'Fiches ZNIEFF (PDF)',
+    habref: 'Référentiel des habitats HABREF',
+    organismes: 'Organismes adhérents au SINP',
+};
+
+const producteurs = {
+    znieff: 'INPN · MNHN',
+    natura: 'INPN · MNHN',
+    aires: 'MNHN',
+    adminexpress: 'IGN',
+    taxref: 'MNHN',
+    sensibilite: 'SINP · MNHN',
+    bdc: 'MNHN',
+    inpg: 'MNHN',
+    pdf: 'INPN',
+    habref: 'MNHN',
+    organismes: 'INPN',
 };
 
 const sources = computed(() => Object.entries(versions.value).map(([cle, v]) => ({
     cle,
     libelle: libelles[cle] ?? cle,
+    producteur: producteurs[cle] ?? 'INPN · MNHN',
     version: v.version,
     importeLe: v.importe_le,
     nbEntites: v.nb_entites,
@@ -43,64 +66,69 @@ const sources = computed(() => Object.entries(versions.value).map(([cle, v]) => 
         <p class="breadcrumb"><Link href="/">Accueil</Link> › Données &amp; méthodologie</p>
         <h1>Données &amp; méthodologie</h1>
         <p class="lead">
-            Le portail applique le même principe que l'Observatoire des ABC : « la machine collecte,
-            elle ne touche jamais au travail humain ». Faits bruts, jamais d'indicateur composite.
+            Faits bruts sourcés, jamais d'indicateur composite : chaque donnée affichée
+            provient d'un registre public dont la version est indiquée ci-dessous.
         </p>
 
-        <h2>Sources</h2>
+        <h2>Sources et versions</h2>
         <div class="plate">
-            <dl class="kv">
-                <template v-for="s in sources" :key="s.cle">
-                    <dt>{{ s.libelle }}</dt>
-                    <dd>
-                        {{ s.version }}<template v-if="s.importeLe"> — importé le {{ s.importeLe }}</template
-                        ><template v-if="s.nbEntites"> · {{ s.nbEntites.toLocaleString('fr-FR') }} entités</template>
-                    </dd>
-                </template>
-                <dt>Communes, population, codes postaux</dt>
-                <dd>Code officiel géographique (INSEE), geo.api.gouv.fr (Codes postaux), référentiel AdminExpress (IGN)</dd>
-                <dt>Atlas de la biodiversité communale</dt>
-                <dd>Observatoire des ABC — lien d'une commune ABC vers sa fiche sur observatoire-abc.fr</dd>
-                <dt>Producteurs de données (SINP)</dt>
-                <dd><Link :href="route('organismes.index')">Organismes adhérents au SINP ↗</Link> — référentiel INPN des structures qui alimentent les inventaires rediffusés ici</dd>
-            </dl>
+            <table>
+                <thead>
+                    <tr><th>Jeu de données</th><th>Producteur</th><th>Version</th></tr>
+                </thead>
+                <tbody>
+                    <tr v-for="s in sources" :key="s.cle">
+                        <td><strong>{{ s.libelle }}</strong></td>
+                        <td>{{ s.producteur }}</td>
+                        <td>
+                            {{ s.version }}<template v-if="s.importeLe"> — importé le {{ s.importeLe }}</template
+                            ><template v-if="s.nbEntites"><br />{{ s.nbEntites.toLocaleString('fr-FR') }} entités</template>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Code officiel géographique (communes, départements)</strong></td>
+                        <td>INSEE</td>
+                        <td>mis à jour annuellement</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Codes postaux</strong></td>
+                        <td>geo.api.gouv.fr</td>
+                        <td>—</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Organismes producteurs du SINP</strong></td>
+                        <td>INPN</td>
+                        <td><Link :href="route('organismes.index')">liste des organismes ↗</Link></td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
 
         <h2>Ce que le portail ne fait pas</h2>
         <div class="plate">
             <ul style="margin-left:1.2rem">
+                <li>Aucun indicateur composite, aucun « score » environnemental de commune : uniquement des faits bruts sourcés.</li>
                 <li>
-                    Aucune localisation précise d'espèce n'est diffusée. Les espèces déterminantes ZNIEFF
-                    (hors <strong>espèces confidentielles</strong>) et les
-                    espèces/habitats Natura 2000 du formulaire standard sont rediffusés tels quels, sous les
-                    licences de l'INPN, avec attribution MNHN — comme sur l'Observatoire des ABC.
+                    Aucune localisation précise d'espèce sensible : les espèces confidentielles ne sont
+                    jamais affichées ni comptées (filtre posé côté requête, pas côté affichage).
                 </li>
-                <li>Aucun indicateur composite, aucun « score » environnemental de commune — uniquement des faits bruts.</li>
                 <li>
-                    Aucune géométrie en production : les croisements se font par code INSEE avec des surfaces
-                    précalculées à l'import. Écart de mesure constaté entre les surfaces croisées (Lambert-93) et les
-                    superficies officielles : −0,3 % à −0,7 % sur le secteur test de Louviers / Acquigny —
-                    l'écart affiché est « ≈ ± 1 % ». Les ZNIEFF sont saisies au 1/25 000 (simplification d'affichage
-                    20 m pour le type I, 55 m pour le type II), les aires protégées à la saisie fine se précalculent
-                    à ~5 m.
+                    Aucune géométrie en production : les intersections commune ↔ zonages sont précalculées
+                    à l'import en local (Lambert-93). L'écart entre surfaces croisées et superficies
+                    officielles, constaté à −0,3 % / −0,7 % sur le secteur test, est affiché « ≈ ± 1 % ».
                 </li>
-                <li>Aucune donnée rediffusée hors des conditions de réutilisation attachées au jeu de données INPN.</li>
             </ul>
         </div>
 
         <h2>Réutilisation des données</h2>
         <div class="plate">
             <p>
-                Les données ZNIEFF, Natura 2000 et aires protégées ne sont <strong>pas</strong> soumises à la Licence
-                Ouverte Etalab : elles sont réutilisées sous les
+                Les données ZNIEFF, Natura 2000, aires protégées, espèces et habitats sont rediffusées
+                telles quelles sous les
                 <a href="https://inpn.mnhn.fr/legal" target="_blank" rel="noopener">licences de l'INPN ↗</a>,
-                avec attribution MNHN et version de la base affichées sur chaque fiche et chaque export.
-                Les exports CSV et GeoJSON du portail sont fournis sous ces conditions, non sous LO 2.0.
-                Toutes les listes d'espèces sont affichées hors espèces confidentielles.
-            </p>
-            <p style="margin-top:.6rem">
-                Une API publique versionnée (sur le modèle de l'API v1 de l'Observatoire des ABC) est prévue dans une
-                seconde phase.
+                avec attribution MNHN et version de la base affichées sur chaque fiche et chaque export —
+                jamais sous Licence Ouverte 2.0 pour ces données. Les exports CSV et GeoJSON du portail
+                suivent ces mêmes conditions.
             </p>
         </div>
 
@@ -108,23 +136,18 @@ const sources = computed(() => Object.entries(versions.value).map(([cle, v]) => 
         <div class="plate">
             <ul style="margin-left:1.2rem">
                 <li>
-                    Pipeline de collecte : réutilisation du pipeline INPN de l'Observatoire des ABC —
-                    commandes <code>portail:import-inpn</code> (shapefiles → PostGIS Docker en local → précalcul des
-                    intersections Lambert-93), <code>portail:refresh-communes</code> (COG / INSEE / geo.api.gouv.fr)
-                    et <code>portail:export-sql</code> (SQL portable de déploiement).
-                </li>
-                <li>Croisement commune ↔ zonages par code INSEE, rafraîchissement annuel des référentiels, idempotent.</li>
-                <li>
-                    Hébergement mutualisé (PulseHéberg, Plesk/PHP) sans base spatiale : aucune requête spatiale en
-                    production, les cartes affichent des périmètres précalculés et simplifiés (public/geo).
+                    Import des sources INPN en local (shapefiles / GeoPackage → PostGIS, croisements en
+                    Lambert-93), puis export en SQL portable et en GeoJSON statiques : la production
+                    (MySQL mutualisé, sans extension spatiale) ne contient que des attributs et des
+                    périmètres précalculés servis depuis <code>public/geo</code>.
                 </li>
                 <li>
-                    Affichage cartographique : Leaflet avec fonds au choix OpenStreetMap ou Plan IGN v2 (WMTS libres
-                    de la Géoplateforme, sans clé), surcouches GeoJSON précalculées par le pipeline.
+                    Affichage cartographique : Leaflet, fonds au choix OpenStreetMap ou Plan IGN v2
+                    (WMTS libres de la Géoplateforme, sans clé).
                 </li>
                 <li>
-                    Sitemap exhaustif : toutes les fiches communes et zonages y figurent, listes par département
-                    incluses. Audience anonyme révocable ; pas de traceur publicitaire.
+                    Listes paginées côté serveur ; sitemap exhaustif (toutes les fiches, toutes les
+                    communes) ; audience anonyme (Matomo autohébergé), aucun traceur publicitaire.
                 </li>
             </ul>
         </div>

@@ -44,7 +44,6 @@ const libellesVersions = {
                 <Link :href="route('ap.index')">Aires protégées</Link>
                 <Link :href="route('especes.index')">Espèces</Link>
                 <Link :href="route('carte.index')">Carte</Link>
-                <Link :href="route('donnees.index')">Données &amp; méthodologie</Link>
             </nav>
         </header>
 
@@ -73,6 +72,13 @@ const libellesVersions = {
                     Fait avec sobriété : pas de traceur publicitaire.<br />
                     Mesure d'audience : <strong>Matomo autohébergé</strong> — aucune donnée transmise à un tiers.<br />
                     Audience anonyme, révocable à tout moment.
+                </div>
+                <div>
+                    <ul class="liens">
+                        <li><Link :href="route('donnees.index')">Données &amp; méthodologie</Link></li>
+                        <li><Link :href="route('legal.mentions')">Mentions légales</Link></li>
+                        <li><Link :href="route('legal.confidentialite')">Politique de confidentialité</Link></li>
+                    </ul>
                 </div>
             </div>
         </footer>

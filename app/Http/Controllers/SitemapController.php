@@ -197,8 +197,8 @@ class SitemapController extends Controller
     }
 
     /**
-     * Pages de navigation : accueil, méthodologie, carte (+ par
-     * département), listes (+ par département, 102 du COG).
+     * Pages de navigation : accueil, méthodologie, pages légales,
+     * carte (+ par département), listes (+ par département, 102 du COG).
      *
      * @return array<int, array{url: string}>
      */
@@ -209,6 +209,8 @@ class SitemapController extends Controller
         $urls = [
             route('home'),
             route('donnees.index'),
+            route('legal.mentions'),
+            route('legal.confidentialite'),
             route('carte.index'),
             route('communes.index'),
             route('znieff.index'),

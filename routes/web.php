@@ -8,6 +8,7 @@ use App\Http\Controllers\EspeceController;
 use App\Http\Controllers\GeologieController;
 use App\Http\Controllers\HabitatController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\NaturaSiteController;
 use App\Http\Controllers\OrganismeController;
 use App\Http\Controllers\RechercheController;
@@ -79,6 +80,11 @@ Route::get('/carte/commune/{slug}', [CarteController::class, 'commune'])
     ->name('carte.commune');
 
 Route::get('/donnees', [DonneesController::class, 'index'])->name('donnees.index');
+
+// Pages légales (sur le modèle de l'Observatoire des ABC) : lien en
+// pied de page, pas dans la navigation principale.
+Route::get('/mentions-legales', [LegalController::class, 'mentionsLegales'])->name('legal.mentions');
+Route::get('/confidentialite', [LegalController::class, 'confidentialite'])->name('legal.confidentialite');
 
 /*
 |--------------------------------------------------------------------------

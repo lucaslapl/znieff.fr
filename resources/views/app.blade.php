@@ -32,6 +32,22 @@
              un seul exemplaire des routes, fonctionnement identique. --}}
         {{-- Attribution des données sur chaque page (INPN · MNHN, IGN, INSEE). --}}
         <meta name="author" content="Portail ZNIEFF — données INPN/MNHN, IGN, INSEE">
+        {{-- Matomo (suivi d'audience) : chargement asynchrone, présent sur toutes les pages. --}}
+        <!-- Matomo -->
+        <script>
+          var _paq = window._paq = window._paq || [];
+          /* tracker methods like "setCustomDimension" should be called before "trackPageView" */
+          _paq.push(['trackPageView']);
+          _paq.push(['enableLinkTracking']);
+          (function() {
+            var u="https://matomo.lucaslaplanche.fr/";
+            _paq.push(['setTrackerUrl', u+'matomo.php']);
+            _paq.push(['setSiteId', '6']);
+            var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+            g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+          })();
+        </script>
+        <!-- End Matomo Code -->
     </head>
     <body class="antialiased">
         @inertia

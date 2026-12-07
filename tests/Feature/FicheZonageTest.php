@@ -283,7 +283,7 @@ class FicheZonageTest extends TestCase
                 'insee' => str_pad((string) (90000 + $i), 5, '0', STR_PAD_LEFT),
                 'slug' => 'commune-test-'.$i,
                 'nom' => 'Commune test '.$i,
-                'dept' => '99', 'dept_nom' => 'Hors métropole', 'reg_code' => null, 'reg_nom' => null,
+                'dept' => '99', 'dept_nom' => 'Hors Hexagone', 'reg_code' => null, 'reg_nom' => null,
                 'population' => null, 'superficie_ha' => 100, 'superficie_calc_ha' => 100,
                 'lat' => 48.5, 'lng' => 2.5, 'codes_postaux' => null, 'has_abc' => false,
             ];

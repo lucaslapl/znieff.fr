@@ -64,7 +64,7 @@ const estListeRouge = (s, g) => s.code !== null && estStatutListeRouge(s.type, g
                     <dt v-if="espece.vern">Nom vernaculaire</dt><dd v-if="espece.vern">{{ espece.vern }}</dd>
                     <dt v-if="espece.groupe">Groupe taxonomique</dt><dd v-if="espece.groupe">{{ espece.groupe }}</dd>
                     <dt v-if="espece.habitat">Milieu de vie</dt><dd v-if="espece.habitat">{{ espece.habitat }}<template v-if="espece.present_om"> · présent aussi en outre-mer</template></dd>
-                    <dt v-if="presenceFr">Statut en France métropolitaine</dt><dd v-if="presenceFr">{{ presenceFr }}</dd>
+                    <dt v-if="presenceFr">Statut dans l'Hexagone</dt><dd v-if="presenceFr">{{ presenceFr }}</dd>
                     <dt v-if="espece.url_inpn">Fiche INPN du taxon</dt>
                     <dd v-if="espece.url_inpn"><a :href="espece.url_inpn" target="_blank" rel="noopener">Consulter la fiche INPN ↗</a></dd>
                 </dl>

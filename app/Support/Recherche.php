@@ -53,7 +53,7 @@ final class Recherche
         }
 
         if (! isset(config('portail.departements')[$code])) {
-            abort(404, sprintf('Département inconnu : « %s » — le référentiel du portail couvre la métropole et l\'outre-mer (ex. 27, 2A, 971).', $code));
+            abort(404, sprintf('Département inconnu : « %s » — le référentiel du portail couvre l\'Hexagone et l\'outre-mer (ex. 27, 2A, 971).', $code));
         }
 
         return $code;

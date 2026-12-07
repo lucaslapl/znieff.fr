@@ -449,7 +449,7 @@ class InpnImportService
     }
 
     /**
-     * Charge tous les shapefiles ZNIEFF (métropole + outre-mer, terre et
+     * Charge tous les shapefiles ZNIEFF (Hexagone + outre-mer, terre et
      * mer) vers portail_tmp_znieff. Rend le nombre de géométries lues et
      * la carte id => [territoire, volet] (origine du fichier).
      *

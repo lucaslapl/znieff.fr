@@ -248,22 +248,33 @@ docker compose run --rm app ./vendor/bin/phpstan analyse --no-progress
 
 ## Déploiement (Plesk / PulseHéberg)
 
+**Mémoire : pas d'accès SSH en production** — le déploiement se fait
+uniquement via des commandes `composer` / `npm` / `php artisan` (outils
+Plesk : « PHP Composer », gestionnaire de tâches/Node, ou git pull depuis
+le dépôt). Aucun transfert de fichier manuel en shell.
+
 1. `composer install --no-dev` + `npm ci && npm run build` (assets commités
    interdits : build à chaque mise en prod).
-2. Importer le SQL portable généré en local
-   (`storage/app/portail/deploy/portail-deploy-mysql.sql`).
-3. Copier `public/geo/` tel quel (généré par l'import local) ; cache long
-   sur `/geo/` (surcouches précalculées, exports GeoJSON les relisent).
-4. `.env` production : `APP_URL=https://znieff.fr`, `APP_ENV=production`,
+2. `php artisan migrate --force` (avant les données : la migration
+   `2026_12_10_000001` supprime `surface_ha`/`part_zonage`/`part_commune`
+   de `zonage_communes`).
+3. Importer le SQL portable généré en local
+   (`storage/app/portail/deploy/portail-deploy-mysql.sql`) via l'outil
+   d'import MySQL de Plesk.
+4. Copier `public/geo/` tel quel (généré par l'import local) via le
+   gestionnaire de fichiers Plesk ; cache long sur `/geo/` (surcouches
+   précalculées, exports GeoJSON les relisent).
+5. `php artisan config:clear && php artisan route:clear && php artisan view:clear && php artisan optimize`
+6. `.env` production : `APP_URL=https://znieff.fr`, `APP_ENV=production`,
    base MySQL du mutualisé.
-5. **SSR (SEO — titles, descriptions, contenu rendus)** : lancer
+7. **SSR (SEO — titles, descriptions, contenu rendus)** : lancer
    `node bootstrap/ssr/ssr.js` en service (SSR_PORT dédié sur 127.0.0.1 —
    le défaut 13714 est partagé par toutes les apps Inertia du serveur) puis
    `.env` : `INERTIA_SSR_ENABLED=true`,
    `INERTIA_SSR_URL=http://127.0.0.1:{port dédié}` ; un watchdog (cron)
    relance le service. Si le service tombe, les pages retombent sur le
    shell client (jamais d'erreur 500).
-6. **Sitemap** : soumettre `https://znieff.fr/sitemap.xml` à Search Console
+8. **Sitemap** : soumettre `https://znieff.fr/sitemap.xml` à Search Console
    (index + lots de 10 000 URLs par famille — toutes les fiches, toutes les
    communes même sans zonage). `robots.txt` est servi par la route `robots` :
    ne jamais recréer de `public/robots.txt` statique (nginx le servirait

@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 class PortailImportInpnCommand extends Command
 {
     protected $signature = 'portail:import-inpn
-        {--source=all : znieff|natura|aires|sensibilite|bdc|inpg|pdf|habref|organismes|all}
+        {--source=all : znieff|natura|aires|sensibilite|bdc|inpg|pdf|docob|habref|organismes|all}
         {--dept= : un seul département (mode test, ex. 27) — périmètre de table destructif}
         {--skip-geojson : ne pas (ré)générer les surcouches GeoJSON}';
 
@@ -39,8 +39,8 @@ class PortailImportInpnCommand extends Command
         $dept = $this->option('dept') !== null ? (string) $this->option('dept') : null;
         $avecGeojson = ! $this->option('skip-geojson');
 
-        if (! in_array($source, ['znieff', 'natura', 'aires', 'sensibilite', 'bdc', 'inpg', 'pdf', 'habref', 'organismes', 'all'], true)) {
-            $this->error("Source inconnue : {$source} (znieff|natura|aires|sensibilite|bdc|inpg|pdf|all)");
+        if (! in_array($source, ['znieff', 'natura', 'aires', 'sensibilite', 'bdc', 'inpg', 'pdf', 'docob', 'habref', 'organismes', 'all'], true)) {
+            $this->error("Source inconnue : {$source} (znieff|natura|aires|sensibilite|bdc|inpg|pdf|docob|all)");
 
             return self::FAILURE;
         }
@@ -111,6 +111,15 @@ class PortailImportInpnCommand extends Command
             $this->info('Fiches PDF ZNIEFF (INPN)…');
             $retour = $inpn->importPdf($dept, $progression);
             $this->afficher('pdf', $retour, ['zones', 'pdf', 'octets', 'manquants']);
+        }
+
+        // DOCOB Natura 2000 (INPN/MNHN, fichiers de l'Observatoire des ABC) :
+        // métadonnées + copie locale hors public/, servis via la route
+        // filtrée /natura/{code}/docob.pdf. À relancer après natura (périmètre).
+        if (in_array($source, ['docob', 'all'], true)) {
+            $this->info('DOCOB Natura 2000 (INPN/MNHN)…');
+            $retour = $inpn->importDocob($dept, $progression);
+            $this->afficher('docob', $retour, ['sites', 'docob', 'octets', 'manquants']);
         }
 
         // HABREF v7.0 : unités HIC du périmètre + correspondances EUNIS/CORINE

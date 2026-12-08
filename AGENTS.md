@@ -74,6 +74,12 @@ puis exportées en SQL portable + GeoJSON statiques.
 - `app/Services/GeojsonExportService.php` — surcouches GeoJSON précalculées par
   famille et par département (simplifications calibrées : z1 20 m, z2 55 m,
   natura 25 m, AP 5 m, communes 100 m).
+- DOCOB Natura 2000 (INPN/MNHN, fichiers repris de l'Observatoire des ABC) : importés
+  par `portail:import-inpn --source=docob` (table `natura_docob` + copie dans
+  `storage/app/portail/docob/natura/`, HORS `public/`), servis UNIQUEMENT via la route
+  filtrée `/natura/{code}/docob.pdf` — site à espèces sensibles (SINP v18) → 404, comme
+  les fiches PDF ZNIEFF (`/znieff/{id}/fiche.pdf`). Même règle : jamais d'URL statique
+  devinable pour un document pouvant contenir des localisations sensibles.
 - `app/Services/SqlPortableService.php` — dump SQL portable (pilote `mysql` :
   `SET NAMES utf8mb4`, booléens 1/0, `FOREIGN_KEY_CHECKS`, ordre inverse des
   FK pour les `DELETE`, `zonages.id_parent` posée en second passage `UPDATE`).

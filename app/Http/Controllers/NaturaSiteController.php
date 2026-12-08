@@ -11,8 +11,10 @@ use App\Support\Recherche;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class NaturaSiteController extends Controller
@@ -98,6 +100,14 @@ class NaturaSiteController extends Controller
 
         $url = route('natura.show', $site->code);
 
+        // DOCOB (INPN/MNHN) : présent si importé (table natura_docob) ET
+        // fichier bien présent sur le disque — sinon le lien affiché serait
+        // un 404 (répertoire de stockage non déployé). Un site à espèces
+        // sensibles (filtre absolu côté requête, App\Support\Especes) ne
+        // reçoit JAMAIS son DOCOB — la vue affiche alors la mention SINP.
+        $cheminDocob = rtrim((string) config('portail.stockage_docob'), '/').'/'.$site->code.'.pdf';
+        $docobPresent = DB::table('natura_docob')->where('site_code', $site->code)->exists() && is_file($cheminDocob);
+
         return Inertia::render('Natura/Show', [
             'meta' => ['title' => sprintf('%s « %s » — Natura 2000 %s', strtoupper((string) $site->type), $site->nom, $site->code), 'description' => Chapeaux::meta($chapeau), 'canonical' => $url],
             'site' => [
@@ -130,6 +140,40 @@ class NaturaSiteController extends Controller
             'especes' => $especes['items'],
             'nbEspeces' => $especes['total'],
             'paginationEspeces' => $this->paginationFiche('natura.show', ['code' => $site->code], $especes['page'], self::PAR_PAGE, $especes['total'], 'page_especes'),
+            'docob' => [
+                'present' => $docobPresent,
+                'sensible' => $docobPresent ? Especes::siteNaturaSensible($site->code) : false,
+                'url' => route('natura.docob', $site->code),
+                'url_sinp' => (string) config('portail.urls.sinp'),
+            ],
+        ]);
+    }
+
+    /**
+     * Sert le DOCOB d'un site Natura 2000 (stocké HORS public/). Un site
+     * à espèces sensibles (référentiel SINP v18, filtre posé côté requête
+     * App\Support\Especes::siteNaturaSensible) ou sans DOCOB importé renvoie
+     * 404 — comme si le fichier n'existait pas — car les DOCOB peuvent
+     * contenir des localisations précises d'espèces sensibles.
+     */
+    public function docob(string $code): BinaryFileResponse
+    {
+        $site = NaturaSite::query()->findOrFail(strtoupper($code));
+        if (Especes::siteNaturaSensible($site->code)) {
+            abort(404);
+        }
+        if (! DB::table('natura_docob')->where('site_code', $site->code)->exists()) {
+            abort(404);
+        }
+        $chemin = rtrim((string) config('portail.stockage_docob'), '/').'/'.$site->code.'.pdf';
+        if (! is_file($chemin)) {
+            abort(404);
+        }
+
+        return response()->file($chemin, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$site->code.'-DOCOB.pdf"',
+            'Cache-Control' => 'public, max-age=86400',
         ]);
     }
 

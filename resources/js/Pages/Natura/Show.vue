@@ -19,6 +19,7 @@ const props = defineProps({
     especes: { type: Array, required: true }, // espèces des directives (FSD)
     nbEspeces: { type: Number, required: true },
     paginationEspeces: { type: Object, required: true }, // ?page_especes=
+    docob: { type: Object, required: true }, // { present, sensible, url, url_sinp } — DOCOB INPN/MNHN
 });
 
 // Version du référentiel INPN affichée avec l'attribution (prop partagée site.referentiels).
@@ -70,6 +71,17 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
                         <dt>Dernière modification géométrique</dt><dd>{{ site.date_modif_geo }}</dd>
                         <dt>Fiche INPN</dt>
                         <dd><a :href="site.url_inpn" target="_blank" rel="noopener">Consulter la fiche INPN ↗</a></dd>
+                        <template v-if="docob.present && !docob.sensible">
+                            <dt>DOCOB</dt>
+                            <dd><a :href="docob.url" target="_blank" rel="noopener">Télécharger le document d'objectifs (INPN/MNHN) ↗</a></dd>
+                        </template>
+                        <template v-else-if="docob.present && docob.sensible">
+                            <dt>DOCOB</dt>
+                            <dd class="hint">
+                                Non diffusé en ligne (site à espèces sensibles) — demande à adresser au
+                                <a :href="docob.url_sinp" target="_blank" rel="noopener">SINP régional (DREAL) ↗</a>.
+                            </dd>
+                        </template>
                     </dl>
                 </div>
             </div>
@@ -178,7 +190,7 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
             <ListePager :pagination="paginationEspeces" mot="espèces" :only="['especes', 'nbEspeces', 'paginationEspeces']" />
             <p class="hint">
                 Source : base Natura 2000 INPN · MNHN (formulaire standard de données)<template v-if="versionNatura"> — {{ versionNatura }}</template>.
-                Le document d'objectifs (DOCOB) du site reste consultable sur la
+                Le document d'objectifs (DOCOB) du site reste aussi consultable sur la
                 <a :href="site.url_inpn" target="_blank" rel="noopener">fiche INPN du site ↗</a>.
             </p>
         </div>

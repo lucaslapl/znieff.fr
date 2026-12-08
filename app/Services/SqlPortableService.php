@@ -28,6 +28,7 @@ class SqlPortableService
         'communes',
         'zonages',            // id_parent omis des INSERT (voir ci-dessous)
         'natura_sites',
+        'natura_docob',
         'aires_protegees',
         'sensibilite_mtd',    // parent de sensibilite_especes (cd_sens_mtd)
         'sensibilite_especes',

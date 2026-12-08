@@ -883,6 +883,53 @@ final class Especes
     }
 
     /**
+     * Le site Natura 2000 contient-il au moins un taxon du référentiel de
+     * sensibilité SINP v18 (pré-liste nationale cd_dept null + départements
+     * du site) ? Sert à la route /natura/{code}/docob.pdf : un site
+     * « sensible » ne reçoit jamais son DOCOB (les DOCOB peuvent contenir
+     * des localisations précises d'espèces sensibles) — la fiche affiche
+     * alors une mention renvoyant au SINP (DREAL). Filtre posé CÔTÉ REQUÊTE.
+     */
+    public static function siteNaturaSensible(string $siteCode): bool
+    {
+        $depts = self::deptsNaturaSite($siteCode);
+
+        return DB::table('natura_especes as n')
+            ->where('n.site_code', $siteCode)
+            ->whereExists(function ($q) use ($depts) {
+                $q->select(DB::raw(1))
+                    ->from('sensibilite_especes as s')
+                    ->whereColumn('s.cd_ref', 'n.cd_ref')
+                    ->where(function ($w) use ($depts) {
+                        $w->whereNull('s.cd_dept'); // pré-liste nationale
+                        if ($depts !== null) {
+                            $w->orWhereIn('s.cd_dept', $depts);
+                        }
+                    });
+            })
+            ->exists();
+    }
+
+    /**
+     * Départements des communes traversées par un site Natura 2000 (pivot
+     * précalculé natura_communes → communes). Site sans commune connue :
+     * null (filtre conservateur, toute sensibilité s'applique).
+     *
+     * @return array<int, string>|null
+     */
+    private static function deptsNaturaSite(string $siteCode): ?array
+    {
+        $depts = DB::table('natura_communes as p')
+            ->join('communes as c', 'c.insee', '=', 'p.insee')
+            ->where('p.site_code', $siteCode)
+            ->distinct()
+            ->pluck('c.dept')
+            ->all();
+
+        return $depts === [] ? null : $depts;
+    }
+
+    /**
      * Pagination serveur générique (total sur la requête entière, page bornée).
      *
      * @param  array<int, string>  $colonnes

@@ -2955,6 +2955,127 @@ class InpnImportService
         throw new RuntimeException('Dossier des fiches PDF ZNIEFF introuvable (PORTAIL_PDF_ZNIEFF_DIR / portail.inpn.pdf_dossier).');
     }
 
+    // ==================================================================
+    // DOCOB des sites Natura 2000 (INPN/MNHN)
+    // ==================================================================
+
+    /**
+     * DOCOB Natura 2000 : un PDF par site nommé {code}.pdf (ex.
+     * FR2300128.pdf), source = portail.inpn.docob_dossier (fichiers de
+     * l'Observatoire des ABC, l'INPN ne les remettant plus en ligne).
+     * Attributs seuls : métadonnées dans `natura_docob` + copie des
+     * fichiers dans portail.stockage_docob (HORS public/ — servis
+     * uniquement via la route filtrée /natura/{code}/docob.pdf).
+     *
+     * En mode --dept, le périmètre est destructif (comme les autres
+     * sources) : seuls les sites du département restent, et les DOCOB
+     * copiés hors périmètre sont supprimés du stockage local.
+     *
+     * @param  callable(int): void  $tick
+     * @return array{sites: int, docob: int, octets: int, manquants: int}
+     */
+    public function importDocob(?string $dept = null, ?callable $tick = null): array
+    {
+        $dir = $this->dossierDocob();
+
+        // Index de la source : code site => chemin du PDF (~1 759 DOCOB).
+        $index = [];
+        foreach (glob($dir.'/*.pdf', GLOB_NOSORT) ?: [] as $chemin) {
+            $code = basename($chemin, '.pdf');
+            if (preg_match('/^[Ff][Rr][0-9A-Za-z]{6,10}$/', $code) === 1 && ! isset($index[$code])) {
+                $index[strtoupper($code)] = $chemin;
+            }
+        }
+        if ($index === []) {
+            throw new RuntimeException("Aucun DOCOB trouvé sous {$dir}/*.pdf");
+        }
+
+        // Périmètre : sites Natura 2000 du département (via communes
+        // croisées), ou tous les sites sans --dept.
+        $requete = DB::table('natura_sites');
+        if ($dept !== null) {
+            $requete->whereIn('code', function ($q) use ($dept) {
+                $q->select('p.site_code')
+                    ->from('natura_communes as p')
+                    ->join('communes as c', 'c.insee', '=', 'p.insee')
+                    ->where('c.dept', $dept);
+            });
+        }
+        /** @var array<int, string> $codesSites */
+        $codesSites = $requete->pluck('code')->map(fn ($v) => strtoupper((string) $v))->all();
+
+        // Mode --dept destructif : on ne garde que le périmètre.
+        DB::table('natura_docob')->delete();
+
+        $stockage = (string) config('portail.stockage_docob');
+        if (! is_dir($stockage)) {
+            mkdir($stockage, 0775, true);
+        }
+
+        $chunk = [];
+        $nb = 0;
+        $octets = 0;
+        $manquants = 0;
+        $copies = []; // code => true (pour purger le stockage hors périmètre)
+        foreach ($codesSites as $code) {
+            if (! isset($index[$code])) {
+                $manquants++;
+
+                continue;
+            }
+            $chemin = $index[$code];
+            $taille = (int) (filesize($chemin) ?: 0);
+            $chunk[] = [
+                'site_code' => $code,
+                'taille_octets' => $taille,
+                'nom_fichier' => basename($chemin),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+            // Copie locale (écrase) — le filtre de diffusion se fait à la
+            // lecture (route natura.docob), pas au stockage.
+            if (! copy($chemin, $stockage.'/'.$code.'.pdf')) {
+                throw new RuntimeException("Copie impossible : {$chemin} → {$stockage}/{$code}.pdf");
+            }
+            $copies[$code] = true;
+            $octets += $taille;
+            $nb++;
+            if (count($chunk) >= self::BATCH) {
+                DB::table('natura_docob')->insert($chunk);
+                $chunk = [];
+            }
+            if ($tick !== null && $nb % 100 === 0) {
+                $tick($nb);
+            }
+        }
+        if ($chunk !== []) {
+            DB::table('natura_docob')->insert($chunk);
+        }
+
+        // Purge du stockage : fichiers hors périmètre (mode --dept).
+        foreach (glob($stockage.'/*.pdf', GLOB_NOSORT) ?: [] as $fichier) {
+            $code = strtoupper(basename($fichier, '.pdf'));
+            if (! isset($copies[$code])) {
+                @unlink($fichier);
+            }
+        }
+
+        $this->registrer('docob', $nb, (string) config('portail.inpn.versions.docob'));
+
+        return ['sites' => count($codesSites), 'docob' => $nb, 'octets' => $octets, 'manquants' => $manquants];
+    }
+
+    /** Dossier des DOCOB Natura 2000 (config portail.inpn.docob_dossier). */
+    private function dossierDocob(): string
+    {
+        $dossier = (string) config('portail.inpn.docob_dossier', '');
+        if ($dossier !== '' && is_dir($dossier)) {
+            return $dossier;
+        }
+
+        throw new RuntimeException('Dossier des DOCOB Natura 2000 introuvable (PORTAIL_DOCOB_DIR / portail.inpn.docob_dossier).');
+    }
+
     private function dossierNatura(): string
     {
         foreach (glob($this->dir().'/NATURA_BDD_*') ?: [] as $dossier) {

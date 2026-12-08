@@ -26,6 +26,8 @@ services:
             # Données INPN montées en lecture seule depuis le poste hôte
             # (référentiels de l'Observatoire des ABC, hors git).
             PORTAIL_INPN_DIR: /data/inpn-data
+            # DOCOB Natura 2000 (Observatoire des ABC, ~112 Mo, hors git).
+            PORTAIL_DOCOB_DIR: /data/docob
         ports:
             - "8010:8000"
         volumes:
@@ -34,6 +36,8 @@ services:
             # Données brutes INPN (1,5 Go, jamais dans git) : import local
             # uniquement, en lecture seule.
             - C:/wamp64/www/abc_scrapper/data/inpn-data:/data/inpn-data:ro
+            # DOCOB Natura 2000 copiés depuis l'Observatoire des ABC.
+            - C:/wamp64/www/abc_scrapper/public/docob:/data/docob:ro
 
     # --- SSR Inertia (profil ssr) : rendu serveur comme en production ---
     # Usage : docker compose --profile ssr up -d app ssr

@@ -161,7 +161,7 @@ seule depuis l'Observatoire (`C:/wamp64/www/abc_scrapper/data/inpn-data` →
 docker compose exec app php artisan portail:refresh-communes --dept=27 --skip-abc
 docker compose exec app php artisan portail:import-inpn --source=all --dept=27
 docker compose exec app php artisan portail:check           # fixtures Louviers/Acquigny
-docker compose exec app php artisan portail:export-sql     # storage/app/portail/deploy/
+docker compose exec app php artisan portail:export-sql --driver=pgsql   # storage/app/portail/deploy/portail-deploy-pgsql.sql
 ```
 
 - `--dept` est **destructif par design** : les tables ne contiennent plus que
@@ -258,9 +258,11 @@ le dépôt). Aucun transfert de fichier manuel en shell.
 2. `php artisan migrate --force` (avant les données : la migration
    `2026_12_10_000001` supprime `surface_ha`/`part_zonage`/`part_commune`
    de `zonage_communes`).
-3. Importer le SQL portable généré en local
-   (`storage/app/portail/deploy/portail-deploy-mysql.sql`) via l'outil
-   d'import MySQL de Plesk.
+3. Importer le SQL portable **PGSQL** généré en local — **mémoire : c'est
+   `portail-deploy-pgsql.sql` qui sert au déploiement**, produit par
+   `php artisan portail:export-sql --driver=pgsql`
+   (`storage/app/portail/deploy/portail-deploy-pgsql.sql`, ~480 Mo) —
+   via l'outil d'import de la base de Plesk.
 4. Copier `public/geo/` tel quel (généré par l'import local) via le
    gestionnaire de fichiers Plesk ; cache long sur `/geo/` (surcouches
    précalculées, exports GeoJSON les relisent).

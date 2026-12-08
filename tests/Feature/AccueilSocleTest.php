@@ -43,4 +43,17 @@ class AccueilSocleTest extends TestCase
         $reponse->assertStatus(404);
         $reponse->assertInertia(fn (AssertableInertia $page) => $page->component('Error'));
     }
+
+    public function test_la_page_inconnue_embarque_les_props_partagees(): void
+    {
+        // Sur une URL sans route, le middleware Inertia ne tourne pas :
+        // sans ziggy explicite, route() plante côté client (page blanche).
+        $reponse = $this->get('/nexistepas');
+        $reponse->assertStatus(404);
+        $reponse->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Error')
+            ->has('ziggy.routes')
+            ->has('ziggy.location')
+            ->has('site.referentiels'));
+    }
 }

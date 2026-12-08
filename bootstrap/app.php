@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Support\Referentiels;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -8,6 +9,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tighten\Ziggy\Ziggy;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -60,7 +62,17 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            // Sur une URL sans route, le middleware HandleInertiaRequests
+            // n'a pas tourné (le routeur lève le 404 avant les middlewares
+            // de groupe) : les props partagées (ziggy, site…) manquent et
+            // route() planterait côté client dans le Layout (page blanche).
+            // On les repasse donc explicitement au rendu de la page d'erreur.
             return Inertia::render('Error', [
+                'site' => [
+                    'name' => config('app.name'),
+                    'referentiels' => Referentiels::versions(),
+                ],
+                'ziggy' => array_merge((new Ziggy)->toArray(), ['location' => $request->url()]),
                 'status' => $status,
                 'url' => $request->url(),
             ])

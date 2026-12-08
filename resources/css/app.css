@@ -304,6 +304,7 @@ select {
 .suggestions .s-type { display: inline-block; min-width: 92px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--vert); font-weight: 700; }
 .suggestions .s-label small { color: var(--gris); }
 .suggestions .s-tout { border-top: 1px solid var(--bord); margin-top: 0.25rem; padding-top: 0.55rem; color: var(--vert); font-weight: 600; }
+.suggestions .s-vide { cursor: default; color: var(--gris); font-style: italic; }
 .pager { display: flex; gap: 0.9rem; align-items: center; margin-top: 1.2rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--gris); }
 .pager .btn.ghost { padding: 0.35rem 0.8rem; font-size: 0.8rem; }
 .btn.ghost.est-desactive { opacity: 0.45; cursor: not-allowed; }

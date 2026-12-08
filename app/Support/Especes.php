@@ -404,29 +404,31 @@ final class Especes
         $terme = '%'.$q.'%';
         $termeMin = '%'.mb_strtolower($q).'%';
 
-        $cdRefs = self::requeteVisibles()
+        // Candidats issus des trois sources (UNION dédoublonne : un seul
+        // balayage LIKE par table), puis filtre de visibilité posé sur ce
+        // petit ensemble — au lieu d'un EXISTS corrélé évalué pour chaque
+        // ligne balayée de taxons_ref.
+        $parNom = DB::table('taxons_ref as t')
             ->where(function ($w) use ($terme, $termeMin) {
                 self::likeInsensible($w, 't.nom_valide', $terme, $termeMin);
-                $w->orWhereExists(function ($q2) use ($terme, $termeMin) {
-                    $q2->select(DB::raw(1))
-                        ->from('znieff_especes as e')
-                        ->whereColumn('e.cd_ref', 't.cd_ref')
-                        ->where('e.confidentielle', false)
-                        ->where(function ($w2) use ($terme, $termeMin) {
-                            self::likeInsensible($w2, 'e.nom_cite', $terme, $termeMin);
-                            self::likeInsensible($w2, 'e.nom_vernaculaire', $terme, $termeMin);
-                        });
-                });
-                $w->orWhereExists(function ($q2) use ($terme, $termeMin) {
-                    $q2->select(DB::raw(1))
-                        ->from('natura_especes as n')
-                        ->whereColumn('n.cd_ref', 't.cd_ref')
-                        ->where(function ($w2) use ($terme, $termeMin) {
-                            self::likeInsensible($w2, 'n.nom_scientifique', $terme, $termeMin);
-                            self::likeInsensible($w2, 'n.nom_vernaculaire', $terme, $termeMin);
-                        });
-                });
             })
+            ->select('t.cd_ref');
+        $parZnieff = DB::table('znieff_especes as e')
+            ->where('e.confidentielle', false)
+            ->where(function ($w) use ($terme, $termeMin) {
+                self::likeInsensible($w, 'e.nom_cite', $terme, $termeMin);
+                self::likeInsensible($w, 'e.nom_vernaculaire', $terme, $termeMin);
+            })
+            ->select('e.cd_ref');
+        $parNatura = DB::table('natura_especes as n')
+            ->where(function ($w) use ($terme, $termeMin) {
+                self::likeInsensible($w, 'n.nom_scientifique', $terme, $termeMin);
+                self::likeInsensible($w, 'n.nom_vernaculaire', $terme, $termeMin);
+            })
+            ->select('n.cd_ref');
+
+        $cdRefs = self::requeteVisibles()
+            ->whereIn('t.cd_ref', $parNom->union($parZnieff)->union($parNatura))
             ->orderBy('t.nom_valide')
             ->limit($limite)
             ->pluck('t.cd_ref')

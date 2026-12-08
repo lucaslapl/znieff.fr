@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -66,73 +67,79 @@ class RechercheController extends Controller
 
         $types = $this->typesDemandes($request->query('types'));
 
+        // Cache PAR SECTION (clé = terme + type) : une recherche restreinte
+        // (?types=espece de la barre /especes) réutilise les entrées déjà
+        // calculées par la searchbar transverse de l'accueil, et inversement.
+        $inclus = fn (string $t): bool => $types === null || in_array($t, $types, true);
+        $cle = fn (string $t): string => 'portail:suggest:'.md5(mb_strtolower($q).'|'.$t);
+        $parSection = fn (string $t, callable $calcul): array => Cache::remember($cle($t), 300, $calcul) ?? [];
+
         /** @var array<int, array{type: string, label: string, sous: string, url: string}> $sections */
-        $sections = Cache::remember('portail:suggest:'.md5(mb_strtolower($q).'|'.implode(',', $types ?? self::TYPES_SUGGESTION)), 300, function () use ($q, $types): array {
-            $sections = [];
-            $inclus = fn (string $t): bool => $types === null || in_array($t, $types, true);
+        $sections = [];
 
-            if ($inclus('dept')) {
-                $dept = Recherche::deptDuTerme($q);
-                if ($dept !== null) {
-                    $sections[] = ['type' => 'dept', 'label' => $dept['nom'].' ('.$dept['code'].')', 'sous' => 'Département — voir ses communes', 'url' => '/communes?dept='.$dept['code']];
-                }
+        if ($inclus('dept')) {
+            // Calcul local (boucle sur la config des départements), hors cache.
+            $dept = Recherche::deptDuTerme($q);
+            if ($dept !== null) {
+                $sections[] = ['type' => 'dept', 'label' => $dept['nom'].' ('.$dept['code'].')', 'sous' => 'Département — voir ses communes', 'url' => '/communes?dept='.$dept['code']];
             }
+        }
 
-            if ($inclus('commune')) {
-                foreach ($this->communes($q, self::PAR_SUGGESTION) as $c) {
-                    $sections[] = ['type' => 'commune', 'label' => $c['nom'], 'sous' => $c['dept'].($c['reg_nom'] !== null ? ' · '.$c['reg_nom'] : '').' · INSEE '.$c['insee'], 'url' => route('commune.show', $c['slug'])];
-                }
+        if ($inclus('commune')) {
+            foreach ($parSection('commune', fn () => $this->communes($q, self::PAR_SUGGESTION)) as $c) {
+                $sections[] = ['type' => 'commune', 'label' => $c['nom'], 'sous' => $c['dept'].($c['reg_nom'] !== null ? ' · '.$c['reg_nom'] : '').' · INSEE '.$c['insee'], 'url' => route('commune.show', $c['slug'])];
             }
+        }
 
-            if ($inclus('espece')) {
-                foreach (Especes::rechercheEspeces($q, self::PAR_SUGGESTION) as $e) {
-                    $sections[] = [
-                        'type' => 'espece',
-                        'label' => $e['nom'],
-                        'sous' => trim(($e['vern'] !== null ? $e['vern'].' · ' : '').($e['groupe'] ?? '').' · '.$e['nbZonages'].' ZNIEFF'),
-                        'url' => route('espece.show', $e['cd_ref']),
-                    ];
-                }
+        if ($inclus('espece')) {
+            foreach ($parSection('espece', fn () => Especes::rechercheEspeces($q, self::PAR_SUGGESTION)) as $e) {
+                $sections[] = [
+                    'type' => 'espece',
+                    'label' => $e['nom'],
+                    'sous' => trim(($e['vern'] !== null ? $e['vern'].' · ' : '').($e['groupe'] ?? '').' · '.$e['nbZonages'].' ZNIEFF'),
+                    'url' => route('espece.show', $e['cd_ref']),
+                ];
             }
+        }
 
-            // Espèce sensible (SINP v18) : le NOM est public, on le suggère
-            // avec renvoi vers la fiche INPN (lien externe) — jamais de
-            // donnée de présence (pas de compteur, pas de fiche interne).
-            // Jamais un taxon `confidentielle` (filtre côté requête).
-            if ($inclus('espece_sensible')) {
-                foreach (Especes::rechercheEspecesSensibles($q, self::PAR_SUGGESTION) as $e) {
-                    $sections[] = [
-                        'type' => 'espece_sensible',
-                        'label' => $e['nom'].($e['vern'] !== null ? ' · '.$e['vern'] : ''),
-                        'sous' => trim(($e['groupe'] ?? '').' · espèce sensible — données de présence non diffusées · fiche INPN ↗'),
-                        'url' => $e['url_inpn'],
-                        'externe' => true,
-                    ];
-                }
+        // Espèce sensible (SINP v18) : le NOM est public, on le suggère
+        // avec renvoi vers la fiche INPN (lien externe) — jamais de
+        // donnée de présence (pas de compteur, pas de fiche interne).
+        // Jamais un taxon `confidentielle` (filtre côté requête).
+        if ($inclus('espece_sensible')) {
+            foreach ($parSection('espece_sensible', fn () => Especes::rechercheEspecesSensibles($q, self::PAR_SUGGESTION)) as $e) {
+                $sections[] = [
+                    'type' => 'espece_sensible',
+                    'label' => $e['nom'].($e['vern'] !== null ? ' · '.$e['vern'] : ''),
+                    'sous' => trim(($e['groupe'] ?? '').' · espèce sensible — données de présence non diffusées · fiche INPN ↗'),
+                    'url' => $e['url_inpn'],
+                    'externe' => true,
+                ];
             }
+        }
 
-            if ($inclus('znieff')) {
-                foreach ($this->zonages($q, self::PAR_SUGGESTION) as $z) {
-                    $sections[] = ['type' => 'znieff', 'label' => $z['nom'], 'sous' => 'ZNIEFF '.($z['famille'] === 'z1' ? 'I' : 'II').' · '.$z['id'], 'url' => route('znieff.show', $z['id'])];
-                }
+        if ($inclus('znieff')) {
+            foreach ($parSection('znieff', fn () => $this->zonages($q, self::PAR_SUGGESTION)) as $z) {
+                $sections[] = ['type' => 'znieff', 'label' => $z['nom'], 'sous' => 'ZNIEFF '.($z['famille'] === 'z1' ? 'I' : 'II').' · '.$z['id'], 'url' => route('znieff.show', $z['id'])];
             }
+        }
 
-            if ($inclus('natura')) {
-                foreach ($this->natura($q, self::PAR_SUGGESTION) as $s) {
-                    $sections[] = ['type' => 'natura', 'label' => $s['nom'], 'sous' => 'Natura 2000 '.$s['type'].' · '.$s['code'], 'url' => route('natura.show', $s['code'])];
-                }
+        if ($inclus('natura')) {
+            foreach ($parSection('natura', fn () => $this->natura($q, self::PAR_SUGGESTION)) as $s) {
+                $sections[] = ['type' => 'natura', 'label' => $s['nom'], 'sous' => 'Natura 2000 '.$s['type'].' · '.$s['code'], 'url' => route('natura.show', $s['code'])];
             }
+        }
 
-            if ($inclus('ap')) {
-                foreach ($this->aires($q, self::PAR_SUGGESTION) as $a) {
-                    $sections[] = ['type' => 'ap', 'label' => $a['nom'], 'sous' => 'Aire protégée '.$a['type_code'].' · '.$a['id'], 'url' => route('ap.show', $a['id'])];
-                }
+        if ($inclus('ap')) {
+            foreach ($parSection('ap', fn () => $this->aires($q, self::PAR_SUGGESTION)) as $a) {
+                $sections[] = ['type' => 'ap', 'label' => $a['nom'], 'sous' => 'Aire protégée '.$a['type_code'].' · '.$a['id'], 'url' => route('ap.show', $a['id'])];
             }
+        }
 
-            return $sections;
-        });
-
-        return response()->json(['q' => $q, 'sections' => $sections]);
+        // Cache navigateur 5 min (par URL = terme + types) : les termes
+        // déjà saisis reviennent instantanément, sans spinner ni requête.
+        return response()->json(['q' => $q, 'sections' => $sections])
+            ->header('Cache-Control', 'private, max-age=300');
     }
 
     /**
@@ -263,12 +270,10 @@ class RechercheController extends Controller
         $slug = Recherche::slug($q);
         $insee = str_replace(' ', '', $q);
 
-        return Commune::query()
-            ->withCount([
-                'zonages as nb_zonages',
-                'naturaSites as nb_natura',
-                'airesProtegees as nb_ap',
-            ])
+        // Page de résultats d'abord (LIMIT), compteurs agrégés ENSUITE sur
+        // ce petit jeu (whereIn) — jamais une sous-requête scalaire withCount
+        // évaluée pour chaque ligne filtrée de la table communes.
+        $rows = Commune::query()
             ->where(function ($w) use ($q, $slug, $insee) {
                 Recherche::nomContient($w, 'nom', $q);
                 $w->orWhere('slug', 'like', '%'.$slug.'%')
@@ -278,20 +283,38 @@ class RechercheController extends Controller
             })
             ->orderBy('nom')
             ->limit($limite)
-            ->get()
-            ->map(fn (Commune $c) => [
-                'insee' => $c->insee,
-                'slug' => $c->slug,
-                'nom' => $c->nom,
-                'dept' => $c->dept,
-                'reg_nom' => $c->reg_nom,
-                'population' => $c->population !== null ? Chapeaux::nombre($c->population, 0) : null,
-                'nbZonages' => (int) $c->nb_zonages,
-                'nbNatura' => (int) $c->nb_natura,
-                'nbAp' => (int) $c->nb_ap,
-                'has_abc' => (bool) $c->has_abc,
-            ])
-            ->all();
+            ->get(['insee', 'slug', 'nom', 'dept', 'reg_nom', 'population', 'has_abc']);
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $insees = $rows->pluck('insee')->all();
+        $nbZonages = DB::table('zonage_communes')->whereIn('insee', $insees)
+            ->groupBy('insee')
+            ->select('insee', DB::raw('count(distinct zonage_id) as n'))
+            ->pluck('n', 'insee');
+        $nbNatura = DB::table('natura_communes')->whereIn('insee', $insees)
+            ->groupBy('insee')
+            ->select('insee', DB::raw('count(distinct site_code) as n'))
+            ->pluck('n', 'insee');
+        $nbAp = DB::table('ap_communes')->whereIn('insee', $insees)
+            ->groupBy('insee')
+            ->select('insee', DB::raw('count(distinct ap_id) as n'))
+            ->pluck('n', 'insee');
+
+        return $rows->map(fn (Commune $c) => [
+            'insee' => $c->insee,
+            'slug' => $c->slug,
+            'nom' => $c->nom,
+            'dept' => $c->dept,
+            'reg_nom' => $c->reg_nom,
+            'population' => $c->population !== null ? Chapeaux::nombre($c->population, 0) : null,
+            'nbZonages' => (int) ($nbZonages[$c->insee] ?? 0),
+            'nbNatura' => (int) ($nbNatura[$c->insee] ?? 0),
+            'nbAp' => (int) ($nbAp[$c->insee] ?? 0),
+            'has_abc' => (bool) $c->has_abc,
+        ])->all();
     }
 
     /**
@@ -301,8 +324,7 @@ class RechercheController extends Controller
      */
     private function zonages(string $q, int $limite): array
     {
-        return Zonage::query()
-            ->withCount('communes as nb_communes')
+        $rows = Zonage::query()
             ->where(function ($w) use ($q) {
                 if (Recherche::estIdentifiantZnieff($q)) {
                     $w->where('id', $q)->orWhere('num_regional', $q);
@@ -311,18 +333,29 @@ class RechercheController extends Controller
             })
             ->orderByDesc('superficie_ha')
             ->limit($limite)
-            ->get()
-            ->map(fn (Zonage $z) => [
-                'id' => $z->id,
-                'famille' => $z->famille,
-                'badge' => $z->badgeClasse(),
-                'nom' => $z->nom,
-                'num_regional' => $z->num_regional,
-                'superficie_ha' => $z->superficie_ha !== null ? Chapeaux::ha($z->superficie_ha) : null,
-                'nbCommunes' => (int) $z->nb_communes,
-                'maj' => Chapeaux::date($z->date_modif_geo?->toDateString()),
-            ])
-            ->all();
+            ->get(['id', 'famille', 'nom', 'num_regional', 'superficie_ha', 'date_modif_geo']);
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        // Compteur agrégé une fois pour la page (voir communes()).
+        $nbCommunes = DB::table('zonage_communes')
+            ->whereIn('zonage_id', $rows->pluck('id')->all())
+            ->groupBy('zonage_id')
+            ->select('zonage_id', DB::raw('count(*) as n'))
+            ->pluck('n', 'zonage_id');
+
+        return $rows->map(fn (Zonage $z) => [
+            'id' => $z->id,
+            'famille' => $z->famille,
+            'badge' => $z->badgeClasse(),
+            'nom' => $z->nom,
+            'num_regional' => $z->num_regional,
+            'superficie_ha' => $z->superficie_ha !== null ? Chapeaux::ha($z->superficie_ha) : null,
+            'nbCommunes' => (int) ($nbCommunes[$z->id] ?? 0),
+            'maj' => Chapeaux::date($z->date_modif_geo?->toDateString()),
+        ])->all();
     }
 
     /**
@@ -332,8 +365,7 @@ class RechercheController extends Controller
      */
     private function natura(string $q, int $limite): array
     {
-        return NaturaSite::query()
-            ->withCount('communes as nb_communes')
+        $rows = NaturaSite::query()
             ->where(function ($w) use ($q) {
                 if (Recherche::estCodeInpn($q)) {
                     $w->where('code', strtoupper($q));
@@ -342,16 +374,26 @@ class RechercheController extends Controller
             })
             ->orderByDesc('superficie_ha')
             ->limit($limite)
-            ->get()
-            ->map(fn (NaturaSite $s) => [
-                'code' => $s->code,
-                'type' => strtoupper((string) $s->type),
-                'nom' => $s->nom,
-                'superficie_ha' => $s->superficie_ha !== null ? Chapeaux::ha($s->superficie_ha) : null,
-                'nbCommunes' => (int) $s->nb_communes,
-                'maj' => Chapeaux::date($s->date_modif_geo?->toDateString()),
-            ])
-            ->all();
+            ->get(['code', 'type', 'nom', 'superficie_ha', 'date_modif_geo']);
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $nbCommunes = DB::table('natura_communes')
+            ->whereIn('site_code', $rows->pluck('code')->all())
+            ->groupBy('site_code')
+            ->select('site_code', DB::raw('count(*) as n'))
+            ->pluck('n', 'site_code');
+
+        return $rows->map(fn (NaturaSite $s) => [
+            'code' => $s->code,
+            'type' => strtoupper((string) $s->type),
+            'nom' => $s->nom,
+            'superficie_ha' => $s->superficie_ha !== null ? Chapeaux::ha($s->superficie_ha) : null,
+            'nbCommunes' => (int) ($nbCommunes[$s->code] ?? 0),
+            'maj' => Chapeaux::date($s->date_modif_geo?->toDateString()),
+        ])->all();
     }
 
     /**
@@ -361,8 +403,7 @@ class RechercheController extends Controller
      */
     private function aires(string $q, int $limite): array
     {
-        return AireProtegee::query()
-            ->withCount('communes as nb_communes')
+        $rows = AireProtegee::query()
             ->where(function ($w) use ($q) {
                 if (Recherche::estCodeInpn($q)) {
                     $w->where('id', strtoupper($q));
@@ -371,17 +412,27 @@ class RechercheController extends Controller
             })
             ->orderByDesc('superficie_ha')
             ->limit($limite)
-            ->get()
-            ->map(fn (AireProtegee $a) => [
-                'id' => $a->id,
-                'type_code' => (string) $a->type_code,
-                'type_nom' => (string) $a->type_nom,
-                'nom' => $a->nom,
-                'superficie_ha' => $a->superficie_ha !== null ? Chapeaux::ha($a->superficie_ha) : null,
-                'nbCommunes' => (int) $a->nb_communes,
-                'maj' => Chapeaux::date($a->date_modif_geo?->toDateString()),
-            ])
-            ->all();
+            ->get(['id', 'type_code', 'type_nom', 'nom', 'superficie_ha', 'date_modif_geo']);
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $nbCommunes = DB::table('ap_communes')
+            ->whereIn('ap_id', $rows->pluck('id')->all())
+            ->groupBy('ap_id')
+            ->select('ap_id', DB::raw('count(*) as n'))
+            ->pluck('n', 'ap_id');
+
+        return $rows->map(fn (AireProtegee $a) => [
+            'id' => $a->id,
+            'type_code' => (string) $a->type_code,
+            'type_nom' => (string) $a->type_nom,
+            'nom' => $a->nom,
+            'superficie_ha' => $a->superficie_ha !== null ? Chapeaux::ha($a->superficie_ha) : null,
+            'nbCommunes' => (int) ($nbCommunes[$a->id] ?? 0),
+            'maj' => Chapeaux::date($a->date_modif_geo?->toDateString()),
+        ])->all();
     }
 
     // ------------------------------------------------------------------

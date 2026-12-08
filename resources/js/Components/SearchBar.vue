@@ -17,7 +17,7 @@ const props = defineProps({
     label: { type: String, default: 'Recherche' },
 });
 
-const { q, ouvert, chargement, suggestions, actif, typeLabel, ferme, choisir, auClavier } =
+const { q, ouvert, chargement, suggestions, vide, actif, typeLabel, ferme, choisir, auClavier } =
     useSuggestions(props.value);
 
 const tousLesResultats = () => {
@@ -47,33 +47,36 @@ const tousLesResultats = () => {
                 autocomplete="off"
             />
             <span v-if="chargement" class="spinner spinner-gauche" role="status" aria-label="Chargement des suggestions"></span>
-            <ul v-if="ouvert && suggestions.length" id="liste-suggestions" class="suggestions" role="listbox" :aria-label="`Suggestions pour « ${q.trim()} »`">
-                <li
-                    v-for="(s, i) in suggestions"
-                    :key="s.type + '|' + s.url"
-                    role="option"
-                    :aria-selected="i === actif"
-                    :class="{ actif: i === actif }"
-                    @mousedown.prevent="choisir(s)"
-                    @mousemove="actif = i"
-                >
-                    <span class="s-type">{{ typeLabel[s.type] ?? s.type }}</span>
-                    <span class="s-label">
-                        <em v-if="s.type === 'espece' || s.type === 'espece_sensible'">{{ s.label }}</em>
-                        <template v-else>{{ s.label }}</template>
-                        <small v-if="s.sous"> · {{ s.sous }}</small>
-                    </span>
-                </li>
-                <li
-                    class="s-tout"
-                    role="option"
-                    :aria-selected="actif === suggestions.length"
-                    :class="{ actif: actif === suggestions.length }"
-                    @mousedown.prevent="tousLesResultats"
-                    @mousemove="actif = suggestions.length"
-                >
-                    Tous les résultats pour « {{ q.trim() }} » →
-                </li>
+            <ul v-if="ouvert" id="liste-suggestions" class="suggestions" role="listbox" :aria-label="`Suggestions pour « ${q.trim()} »`">
+                <li v-if="vide" class="s-vide">Aucun résultat pour « {{ q.trim() }} »</li>
+                <template v-if="suggestions.length">
+                    <li
+                        v-for="(s, i) in suggestions"
+                        :key="s.type + '|' + s.url"
+                        role="option"
+                        :aria-selected="i === actif"
+                        :class="{ actif: i === actif }"
+                        @mousedown.prevent="choisir(s)"
+                        @mousemove="actif = i"
+                    >
+                        <span class="s-type">{{ typeLabel[s.type] ?? s.type }}</span>
+                        <span class="s-label">
+                            <em v-if="s.type === 'espece' || s.type === 'espece_sensible'">{{ s.label }}</em>
+                            <template v-else>{{ s.label }}</template>
+                            <small v-if="s.sous"> · {{ s.sous }}</small>
+                        </span>
+                    </li>
+                    <li
+                        class="s-tout"
+                        role="option"
+                        :aria-selected="actif === suggestions.length"
+                        :class="{ actif: actif === suggestions.length }"
+                        @mousedown.prevent="tousLesResultats"
+                        @mousemove="actif = suggestions.length"
+                    >
+                        Tous les résultats pour « {{ q.trim() }} » →
+                    </li>
+                </template>
             </ul>
         </div>
         <button class="btn" type="submit">Rechercher</button>

@@ -256,7 +256,6 @@ class SpatialService
         // écarte — périmètre actif du CSV INPN). Sans cette jointure, le
         // croisement France viole la FK sur les zones non actives.
         $cible = match ($pivotTable) {
-            'zonage_communes' => ['zonages', 'id'],
             'natura_communes' => ['natura_sites', 'code'],
             'ap_communes' => ['aires_protegees', 'id'],
             'inpg_communes' => ['inpg_sites', 'id'],

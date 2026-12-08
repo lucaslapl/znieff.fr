@@ -54,6 +54,31 @@ class ImportZnieffAttributsTest extends TestCase
         $this->assertSame('230009093', $z1->id_parent, 'la ZNIEFF I est rattachée à sa ZNIEFF II');
     }
 
+    /**
+     * Rattachement ZNIEFF ↔ communes depuis REF_COM.csv (référentiel
+     * officiel INPN, comme l'Observatoire des ABC) — rempli même sans
+     * PostGIS. Filtres : FG_SUPP, périmètre des zones actives, communes
+     * du référentiel, doublons de la PK composite.
+     */
+    public function test_rattache_les_communes_depuis_ref_com(): void
+    {
+        \DB::table('communes')->insert([
+            ['insee' => '27375', 'slug' => 'louviers', 'nom' => 'Louviers', 'dept' => '27'],
+            ['insee' => '27003', 'slug' => 'acquigny', 'nom' => 'Acquigny', 'dept' => '27'],
+        ]);
+
+        $retour = app(InpnImportService::class)->importZnieff(null, null, avecGeojson: false);
+
+        $this->assertSame(3, $retour['intersections']);
+        $this->assertSame(1, $retour['communes_manquantes'], 'INSEEC99999 hors référentiel communal');
+        $this->assertDatabaseCount('zonage_communes', 3);
+        $this->assertDatabaseHas('zonage_communes', ['zonage_id' => '230009093', 'insee' => '27375']);
+        $this->assertDatabaseHas('zonage_communes', ['zonage_id' => '230009093', 'insee' => '27003']);
+        $this->assertDatabaseHas('zonage_communes', ['zonage_id' => '230030467', 'insee' => '27375']);
+        // Zone supprimée (230099999, FG_SUPP) et ligne FG_SUPP de REF_COM ignorées.
+        $this->assertDatabaseMissing('zonage_communes', ['zonage_id' => '230099999']);
+    }
+
     public function test_journalise_le_referentiel_importe(): void
     {
         app(InpnImportService::class)->importZnieff(null, null, avecGeojson: false);

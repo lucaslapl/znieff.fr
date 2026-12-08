@@ -40,7 +40,6 @@ class SqlPortableExportTest extends TestCase
         ]);
         DB::table('zonage_communes')->insert([
             'zonage_id' => '230009093', 'insee' => '27375',
-            'surface_ha' => 1340.1, 'part_zonage' => 20.57, 'part_commune' => 49.54,
         ]);
         DB::table('znieff_especes')->insert([
             ['zonage_id' => '230009093', 'cd_ref' => 3161, 'nom_cite' => '<i>Pluvialis apricaria</i>', 'groupe_taxo' => 'Oiseaux', 'determinante' => true, 'confidentielle' => false],

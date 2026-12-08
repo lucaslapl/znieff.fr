@@ -59,11 +59,10 @@ class Zonage extends Model
         return $this->hasMany(self::class, 'id_parent');
     }
 
-    /** Communes intersectées, avec surfaces et parts précalculées. */
+    /** Communes rattachées par le référentiel INPN (REF_COM.csv, clés seules). */
     public function communes(): BelongsToMany
     {
-        return $this->belongsToMany(Commune::class, 'zonage_communes', 'zonage_id', 'insee')
-            ->withPivot(['surface_ha', 'part_zonage', 'part_commune']);
+        return $this->belongsToMany(Commune::class, 'zonage_communes', 'zonage_id', 'insee');
     }
 
     /** Classe CSS du badge (charte herbier). */

@@ -92,25 +92,24 @@ final class Chapeaux
 
     /**
      * Chapeau d'une fiche ZNIEFF — faits uniquement : inventaire, dates
-     * INPN, superficie mesurée, communes, commune la plus couverte.
+     * INPN, superficie mesurée, communes concernées (référentiel INPN
+     * REF_COM.csv : pas de part de territoire calculée).
      *
      * @param  array{id: string, famille: string, nom: string, superficie_ha: ?float, superficie_ref_ha: ?float, date_crea: ?string, date_modif_geo: ?string}  $z
      * @param  int  $nbCommunes  total du périmètre (pas seulement la page affichée)
-     * @param  array{nom: string, part_commune: float}|null  $principale  commune la plus couverte du périmètre entier
      */
-    public static function znieff(array $z, int $nbCommunes, ?array $principale): string
+    public static function znieff(array $z, int $nbCommunes): string
     {
-        return implode(' ', self::znieffFaits($z, $nbCommunes, $principale));
+        return implode(' ', self::znieffFaits($z, $nbCommunes));
     }
 
     /**
      * Faits du chapeau ZNIEFF, ordonnés pour une lecture en liste.
      *
      * @param  array{id: string, famille: string, nom: string, superficie_ha: ?float, superficie_ref_ha: ?float, date_crea: ?string, date_modif_geo: ?string}  $z
-     * @param  array{nom: string, part_commune: float}|null  $principale
      * @return list<string>
      */
-    public static function znieffFaits(array $z, int $nbCommunes, ?array $principale): array
+    public static function znieffFaits(array $z, int $nbCommunes): array
     {
         $type = $z['famille'] === 'z1' ? 'de type I' : 'de type II';
         $faits = ['ZNIEFF '.$type.' « '.$z['nom'].' » ('.$z['id'].'), recensée dans l\'inventaire national du patrimoine naturel'];
@@ -131,13 +130,9 @@ final class Chapeaux
         }
         $n = $nbCommunes;
         if ($n === 0) {
-            $faits[] = 'Le périmètre ne traverse aucune commune du référentiel communal.';
+            $faits[] = 'Aucune commune rattachée à cette zone dans le référentiel INPN (REF_COM).';
         } else {
-            $fait = 'Le périmètre concerne '.$n.' commune'.($n > 1 ? 's' : '');
-            if ($principale !== null && $principale['part_commune'] > 0) {
-                $fait .= ', dont '.$principale['nom'].' couverte à '.self::pct($principale['part_commune']).' de son territoire';
-            }
-            $faits[] = $fait.'.';
+            $faits[] = 'Le périmètre concerne '.$n.' commune'.($n > 1 ? 's' : '').' (référentiel INPN ZNIEFF↔communes).';
         }
         $faits[] = 'Espèces déterminantes (hors espèces confidentielles) listées sur cette page ; descriptif complet (habitats, facteurs d\'évolution) sur la fiche INPN.';
 

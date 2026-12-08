@@ -17,7 +17,13 @@ puis exportées en SQL portable + GeoJSON statiques.
 
 - Hébergement mutualisé PulseHéberg (Plesk, PHP 8.3, MySQL **sans** PostGIS).
 - La base de production ne contient **que des tables attributaires** (`communes`,
-  `zonages`, pivots avec `surface_ha`, `part_zonage`, `part_commune`…).
+  `zonages`, pivots…). Le pivot **ZNIEFF × communes (`zonage_communes`) ne contient
+  que les clés** (`zonage_id`, `insee`) : il est rempli depuis le référentiel officiel
+  INPN `ZNIEFF/REF_COM.csv` (comme l'Observatoire des ABC), **pas** par croisement
+  géométrique — jugé non fiable (des ZNIEFF rattachées par l'INPN à une commune
+  n'apparaissaient pas en intersection géométrique). Les pivots `natura_communes`,
+  `ap_communes`, `inpg_communes` et `ap_zonages`/`ap_natura` gardent leurs mesures
+  (`surface_ha`, `part_zonage`, `part_commune`…) précalculées en local.
 - Les cartes affichent des GeoJSON **précalculés** servis statiquement
   (`public/geo/`, générés par `portail:import-inpn`, jamais calculés en ligne).
 - Données naturalistes INPN (espèces/habitats) : rediffusées **telles quelles** sous
@@ -107,7 +113,7 @@ puis exportées en SQL portable + GeoJSON statiques.
   avec `SCRIBE_BASE_URL=https://znieff.fr php artisan scribe:generate`
   (sinon le serveur documenté pointe vers le local). Lien « API publique v1 »
   en pied de page ; `Disallow: /api/` dans le robots.
-- `database/migrations/` — 12 migrations. Aucune colonne géométrique (les tables
+- `database/migrations/` — 13 migrations. Aucune colonne géométrique (les tables
   d'espèces/habitats `znieff_especes`, `natura_especes`, `natura_habitats` sont
   purement attributaires).
 

@@ -58,10 +58,12 @@ trait SemeFiches
             ],
         ]);
 
+        // Pivot REF_COM (clés seules) : Louviers + Acquigny sur la Z2 8526,
+        // Louviers sur la Z1 85260005.
         DB::table('zonage_communes')->insert([
-            ['zonage_id' => '230009093', 'insee' => '27375', 'surface_ha' => 1340.10, 'part_zonage' => 20.41, 'part_commune' => 49.54],
-            ['zonage_id' => '230009093', 'insee' => '27003', 'surface_ha' => 1661.22, 'part_zonage' => 25.33, 'part_commune' => 88.16],
-            ['zonage_id' => '230030467', 'insee' => '27375', 'surface_ha' => 97.40, 'part_zonage' => 28.80, 'part_commune' => 3.60],
+            ['zonage_id' => '230009093', 'insee' => '27375'],
+            ['zonage_id' => '230009093', 'insee' => '27003'],
+            ['zonage_id' => '230030467', 'insee' => '27375'],
         ]);
 
         DB::table('natura_sites')->insert([

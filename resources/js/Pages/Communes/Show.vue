@@ -63,7 +63,7 @@ const abUrl = (insee) => `https://observatoire-abc.fr/commune/${insee}`;
         <div v-if="zonages.length > 0" class="plate">
             <table>
                 <thead>
-                    <tr><th>Type</th><th>Zonage</th><th>Superficie du zonage</th><th>Sur {{ commune.nom }}</th><th>Territoire communal couvert</th><th>Espèces déterminantes</th></tr>
+                    <tr><th>Type</th><th>Zonage</th><th>Superficie du zonage</th><th>Espèces déterminantes</th></tr>
                 </thead>
                 <tbody>
                     <tr v-for="z in zonages" :key="z.id">
@@ -73,8 +73,6 @@ const abUrl = (insee) => `https://observatoire-abc.fr/commune/${insee}`;
                             <br /><small>n° {{ z.id }}<template v-if="z.num_regional"> ({{ z.num_regional }})</template></small>
                         </td>
                         <td>{{ z.superficie_ha }}</td>
-                        <td>{{ z.surface_ha }}</td>
-                        <td><strong>{{ z.part_commune }}</strong></td>
                         <td>
                             <Link :href="route('znieff.show', z.id) + '#especes'">{{ z.nb_especes }} espèce{{ z.nb_especes > 1 ? 's' : '' }}</Link>
                             <br /><small class="hint">hors confidentielles</small>

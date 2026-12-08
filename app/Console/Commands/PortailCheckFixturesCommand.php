@@ -14,14 +14,12 @@ use Illuminate\Console\Command;
  *   ZNIEFF II 230009093 (« 8526 », forêts de Bord–Louviers) :
  *     - superficie calculée ≈ 6 515 ha (mesure géométrique au 1/25 000,
  *       SU_ZN INPN de référence 6 557,68 ha) ;
- *     - Louviers (27375) : ≈ 49,5 % du territoire couvert (~1 340 ha) ;
- *     - ≥ 6 communes intersectées (« table des 8 communes principales »).
+ *     - rattachement communal depuis REF_COM.csv (référentiel officiel
+ *       INPN, comme l'Observatoire des ABC) : Louviers (27375) rattachée,
+ *       19 communes du département 27 (20 au niveau national, dont une
+ *       en Seine-Maritime hors --dept=27).
  *   ZNIEFF II 230009110 (« 8401 », vallée de l'Eure) :
- *     - Acquigny (27003) : ≈ 88,2 % du territoire couvert (extraction
- *       INPN juin 2025 — la valeur « 96 % » d'origine correspond à un
- *       périmètre INPN antérieur à la MAJ géométrique du 2018-04-11 ;
- *       recoupement : ST_Area(zone) == SU_ZN 19 497,59 ha à la centime
- *       près, part vs superficie INSEE : 93,3 %).
+ *     - Acquigny (27003) rattachée par REF_COM.csv.
  *   ZNIEFF I 230030467 (« 85260005 », les Longues Rais) : SU_ZN 338,31 ha.
  *
  * Toute valeur hors tolérance affiche un ÉCART (exit 1) : le pipeline ne
@@ -31,14 +29,12 @@ use Illuminate\Console\Command;
 class PortailCheckFixturesCommand extends Command
 {
     protected $signature = 'portail:check
-        {--tolerance-parts=1.0 : tolérance en points sur les parts (%)}
         {--tolerance-surfaces=1.5 : tolérance en % sur les superficies}';
 
     protected $description = 'Vérifie les surfaces précalculées sur l\'échantillon de référence (Eure, Louviers/Acquigny)';
 
     public function handle(): int
     {
-        $toleranceParts = (float) $this->option('tolerance-parts');
         $toleranceSurfaces = (float) $this->option('tolerance-surfaces');
 
         $echecs = 0;
@@ -54,48 +50,35 @@ class PortailCheckFixturesCommand extends Command
             $superficie, 6515.0, $toleranceSurfaces, 'ha'
         );
 
-        // --- Louviers × 8526 : part du territoire communal --------------
+        // --- Louviers × 8526 : rattachement REF_COM ---------------------
         $louviers = Commune::query()->find('27375');
         if ($louviers === null) {
             $this->failMissing('Commune 27375 (Louviers) absente de la base.');
         }
         $pivotLouviers = ZonageCommune::query()->where('zonage_id', '230009093')->where('insee', '27375')->first();
-        $partLouviers = $pivotLouviers !== null ? (float) $pivotLouviers->part_commune : 0.0;
-        $echecs += $this->comparer('Louviers (27375) couverte par la 8526 : ≈ 49,5 %', $partLouviers, 49.5, $toleranceParts, '%');
-
-        $surfaceLouviers = $pivotLouviers !== null ? (float) $pivotLouviers->surface_ha : 0.0;
-        $this->line(sprintf('  Louviers × 8526 : %s ha d\'intersection (attendu ≈ 1 340 ha).', number_format($surfaceLouviers, 1, ',', ' ')));
-
-        // --- Communes de la 8526 ----------------------------------------
-        $nbCommunes = $z2->communes()->count();
-        $this->line(sprintf('  8526 : %s communes intersectées (8 communes principales attendues : ≥ 6 toléré).', $nbCommunes));
-        if ($nbCommunes < 6) {
-            $this->error('  ÉCART : moins de 6 communes intersectées pour la 8526.');
+        if ($pivotLouviers === null) {
+            $this->error('  ÉCART : Louviers (27375) non rattachée à la 8526 dans zonage_communes (REF_COM.csv).');
             $echecs++;
+        } else {
+            $this->line('  Louviers (27375) rattachée à la 8526 (REF_COM.csv).');
         }
 
+        // --- Communes de la 8526 (référentiel INPN, pas de géométrie) ---
+        $nbCommunes = $z2->communes()->count();
+        $this->line(sprintf('  8526 : %s communes rattachées (REF_COM.csv attend 19 dans le département 27).', $nbCommunes));
+        $echecs += $this->comparer('8526 : 19 communes du dept 27 rattachées (REF_COM.csv)', (float) $nbCommunes, 19.0, 0.0, 'communes');
+
         // --- Acquigny × 8401 --------------------------------------------
-        // Fixture recalibrée sur l'extraction INPN en vigueur (juin 2025,
-        // périmètre géométrique 8401 mis à jour le 2018-04-11) : 1 661,2 ha
-        // d'intersection pour un contour AdminExpress 2025 d'Acquigny de
-        // 1 884,3 ha (INSEE : 1 780 ha). L'ancienne valeur de référence
-        // « 96 % » correspond à une version antérieure du périmètre INPN
-        // (attestée non conforme aux données en base : recoupement à la
-        // centime près — ST_Area de toute la zone == SU_ZN 19 497,59 ha).
         $z8401 = Zonage::query()->find('230009110');
         if ($z8401 === null) {
             $this->failMissing('Zonage ZNIEFF II 230009110 (« 8401 ») absent de la base.');
         }
         $pivotAcquigny = ZonageCommune::query()->where('zonage_id', '230009110')->where('insee', '27003')->first();
-        $partAcquigny = $pivotAcquigny !== null ? (float) $pivotAcquigny->part_commune : 0.0;
-        $echecs += $this->comparer('Acquigny (27003) couverte par la 8401 : ≈ 88,2 % (extraction INPN juin 2025)', $partAcquigny, 88.16, $toleranceParts, '%');
-        $surfaceAcquigny = $pivotAcquigny !== null ? (float) $pivotAcquigny->surface_ha : 0.0;
-        $acquigny = Commune::query()->find('27003');
-        if ($acquigny !== null && (float) $acquigny->superficie_ha > 0) {
-            $this->line(sprintf('  Acquigny × 8401 : %s ha ; part vs superficie INSEE (1 780 ha) : %s %%.',
-                number_format($surfaceAcquigny, 1, ',', ' '),
-                number_format($surfaceAcquigny / ((float) $acquigny->superficie_ha) * 100, 2, ',', ' '),
-            ));
+        if ($pivotAcquigny === null) {
+            $this->error('  ÉCART : Acquigny (27003) non rattachée à la 8401 dans zonage_communes (REF_COM.csv).');
+            $echecs++;
+        } else {
+            $this->line('  Acquigny (27003) rattachée à la 8401 (REF_COM.csv).');
         }
 
         // --- ZNIEFF I 85260005 : référence INPN --------------------------
@@ -121,7 +104,7 @@ class PortailCheckFixturesCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info('Échantillon de référence conforme (tolérances : parts ±'.$toleranceParts.' pt, superficies ±'.$toleranceSurfaces.' %).');
+        $this->info('Échantillon de référence conforme (tolérance superficies ±'.$toleranceSurfaces.' % ; rattachements REF_COM exacts).');
 
         return self::SUCCESS;
     }

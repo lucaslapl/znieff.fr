@@ -159,7 +159,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:33+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -406,7 +406,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:33+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - 'Aires protégées'
       security: []
@@ -588,7 +588,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:33+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -965,7 +965,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:33+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - 'Aires protégées'
       security: []
@@ -1099,7 +1099,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:33+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -1350,7 +1350,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:33+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - Communes
       security: []
@@ -1381,76 +1381,58 @@ paths:
                       superficie_ha: 2710
                       codes_postaux: '27400'
                       has_abc: true
-                      url: 'http://localhost:8010/commune/louviers'
+                      url: 'http://znieff.fr/commune/louviers'
                       url_inpn: 'https://inpn.mnhn.fr/collTerr/commune/27375'
                       geojson: /geo/communes/27375.geojson
                     zonages:
-                      -
-                        id: '230009093'
-                        famille: z2
-                        nom: 'LA FORÊT DE BORD, LA FORÊT DE LOUVIERS, LE BOIS DE SAINT-DIDIER'
-                        num_regional: '8526'
-                        superficie_ha: 6557.68
-                        surface_ha: 1309.9354
-                        part_zonage: 19.976
-                        part_commune: 48.966
-                        nb_especes: 167
-                        url: 'http://localhost:8010/znieff/230009093'
-                      -
-                        id: '230030467'
-                        famille: z1
-                        nom: 'LES LONGUES RAIES'
-                        num_regional: '85260005'
-                        superficie_ha: 338.31
-                        surface_ha: 251.555
-                        part_zonage: 74.355
-                        part_commune: 9.403
-                        nb_especes: 27
-                        url: 'http://localhost:8010/znieff/230030467'
-                      -
-                        id: '230030468'
-                        famille: z1
-                        nom: 'LE BOIS DU TIR'
-                        num_regional: '85260006'
-                        superficie_ha: 194.41
-                        surface_ha: 190.2058
-                        part_zonage: 97.836
-                        part_commune: 7.11
-                        nb_especes: 21
-                        url: 'http://localhost:8010/znieff/230030468'
-                      -
-                        id: '230009110'
-                        famille: z2
-                        nom: "LA VALLÉE DE L'EURE D'ACQUIGNY À MENILLES, LA BASSE VALLÉE DE L'ITON"
-                        num_regional: '8401'
-                        superficie_ha: 19497.59
-                        surface_ha: 31.422
-                        part_zonage: 0.161
-                        part_commune: 1.175
-                        nb_especes: 306
-                        url: 'http://localhost:8010/znieff/230009110'
-                      -
-                        id: '230009095'
-                        famille: z1
-                        nom: 'LA MARE SAINT-LUBIN'
-                        num_regional: '85260008'
-                        superficie_ha: 0.5
-                        surface_ha: 0.4961
-                        part_zonage: 100
-                        part_commune: 0.019
-                        nb_especes: 48
-                        url: 'http://localhost:8010/znieff/230009095'
                       -
                         id: '230030469'
                         famille: z1
                         nom: 'LA MARE CAILLOUX'
                         num_regional: '85260007'
                         superficie_ha: 0.06
-                        surface_ha: 0.0624
-                        part_zonage: 100
-                        part_commune: 0.002
                         nb_especes: 1
-                        url: 'http://localhost:8010/znieff/230030469'
+                        url: 'http://znieff.fr/znieff/230030469'
+                      -
+                        id: '230009095'
+                        famille: z1
+                        nom: 'LA MARE SAINT-LUBIN'
+                        num_regional: '85260008'
+                        superficie_ha: 0.5
+                        nb_especes: 48
+                        url: 'http://znieff.fr/znieff/230009095'
+                      -
+                        id: '230030468'
+                        famille: z1
+                        nom: 'LE BOIS DU TIR'
+                        num_regional: '85260006'
+                        superficie_ha: 194.41
+                        nb_especes: 21
+                        url: 'http://znieff.fr/znieff/230030468'
+                      -
+                        id: '230030467'
+                        famille: z1
+                        nom: 'LES LONGUES RAIES'
+                        num_regional: '85260005'
+                        superficie_ha: 338.31
+                        nb_especes: 27
+                        url: 'http://znieff.fr/znieff/230030467'
+                      -
+                        id: '230009093'
+                        famille: z2
+                        nom: 'LA FORÊT DE BORD, LA FORÊT DE LOUVIERS, LE BOIS DE SAINT-DIDIER'
+                        num_regional: '8526'
+                        superficie_ha: 6557.68
+                        nb_especes: 167
+                        url: 'http://znieff.fr/znieff/230009093'
+                      -
+                        id: '230009110'
+                        famille: z2
+                        nom: "LA VALLÉE DE L'EURE D'ACQUIGNY À MENILLES, LA BASSE VALLÉE DE L'ITON"
+                        num_regional: '8401'
+                        superficie_ha: 19497.59
+                        nb_especes: 306
+                        url: 'http://znieff.fr/znieff/230009110'
                     natura:
                       -
                         code: FR2300128
@@ -1462,7 +1444,7 @@ paths:
                         part_commune: 0.093
                         nb_especes: 8
                         nb_habitats: 10
-                        url: 'http://localhost:8010/natura/FR2300128'
+                        url: 'http://znieff.fr/natura/FR2300128'
                     aires:
                       -
                         id: FR3200583
@@ -1473,11 +1455,11 @@ paths:
                         surface_ha: 0.0103
                         part_zonage: 100
                         part_commune: 0
-                        url: 'http://localhost:8010/ap/FR3200583'
+                        url: 'http://znieff.fr/ap/FR3200583'
                     nb_sites_geologie: 0
                   meta:
                     api: 'Portail ZNIEFF — API publique v1 (lecture seule)'
-                    documentation: 'http://localhost:8010/api/doc'
+                    documentation: 'http://znieff.fr/api/doc'
                     source: 'INPN · MNHN'
                     licence: 'Données naturalistes rediffusées sous les conditions de réutilisation de l’INPN/MNHN (https://inpn.mnhn.fr/legal) — jamais Licence Ouverte 2.0.'
                     versions:
@@ -1529,7 +1511,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T10:50:35+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -1572,7 +1554,7 @@ paths:
                             example: true
                           url:
                             type: string
-                            example: 'http://localhost:8010/commune/louviers'
+                            example: 'http://znieff.fr/commune/louviers'
                           url_inpn:
                             type: string
                             example: 'https://inpn.mnhn.fr/collTerr/commune/27375'
@@ -1583,104 +1565,77 @@ paths:
                         type: array
                         example:
                           -
-                            id: '230009093'
-                            famille: z2
-                            nom: 'LA FORÊT DE BORD, LA FORÊT DE LOUVIERS, LE BOIS DE SAINT-DIDIER'
-                            num_regional: '8526'
-                            superficie_ha: 6557.68
-                            surface_ha: 1309.9354
-                            part_zonage: 19.976
-                            part_commune: 48.966
-                            nb_especes: 167
-                            url: 'http://localhost:8010/znieff/230009093'
-                          -
-                            id: '230030467'
+                            id: '230030469'
                             famille: z1
-                            nom: 'LES LONGUES RAIES'
-                            num_regional: '85260005'
-                            superficie_ha: 338.31
-                            surface_ha: 251.555
-                            part_zonage: 74.355
-                            part_commune: 9.403
-                            nb_especes: 27
-                            url: 'http://localhost:8010/znieff/230030467'
-                          -
-                            id: '230030468'
-                            famille: z1
-                            nom: 'LE BOIS DU TIR'
-                            num_regional: '85260006'
-                            superficie_ha: 194.41
-                            surface_ha: 190.2058
-                            part_zonage: 97.836
-                            part_commune: 7.11
-                            nb_especes: 21
-                            url: 'http://localhost:8010/znieff/230030468'
-                          -
-                            id: '230009110'
-                            famille: z2
-                            nom: "LA VALLÉE DE L'EURE D'ACQUIGNY À MENILLES, LA BASSE VALLÉE DE L'ITON"
-                            num_regional: '8401'
-                            superficie_ha: 19497.59
-                            surface_ha: 31.422
-                            part_zonage: 0.161
-                            part_commune: 1.175
-                            nb_especes: 306
-                            url: 'http://localhost:8010/znieff/230009110'
+                            nom: 'LA MARE CAILLOUX'
+                            num_regional: '85260007'
+                            superficie_ha: 0.06
+                            nb_especes: 1
+                            url: 'http://znieff.fr/znieff/230030469'
                           -
                             id: '230009095'
                             famille: z1
                             nom: 'LA MARE SAINT-LUBIN'
                             num_regional: '85260008'
                             superficie_ha: 0.5
-                            surface_ha: 0.4961
-                            part_zonage: 100
-                            part_commune: 0.019
                             nb_especes: 48
-                            url: 'http://localhost:8010/znieff/230009095'
+                            url: 'http://znieff.fr/znieff/230009095'
                           -
-                            id: '230030469'
+                            id: '230030468'
                             famille: z1
-                            nom: 'LA MARE CAILLOUX'
-                            num_regional: '85260007'
-                            superficie_ha: 0.06
-                            surface_ha: 0.0624
-                            part_zonage: 100
-                            part_commune: 0.002
-                            nb_especes: 1
-                            url: 'http://localhost:8010/znieff/230030469'
+                            nom: 'LE BOIS DU TIR'
+                            num_regional: '85260006'
+                            superficie_ha: 194.41
+                            nb_especes: 21
+                            url: 'http://znieff.fr/znieff/230030468'
+                          -
+                            id: '230030467'
+                            famille: z1
+                            nom: 'LES LONGUES RAIES'
+                            num_regional: '85260005'
+                            superficie_ha: 338.31
+                            nb_especes: 27
+                            url: 'http://znieff.fr/znieff/230030467'
+                          -
+                            id: '230009093'
+                            famille: z2
+                            nom: 'LA FORÊT DE BORD, LA FORÊT DE LOUVIERS, LE BOIS DE SAINT-DIDIER'
+                            num_regional: '8526'
+                            superficie_ha: 6557.68
+                            nb_especes: 167
+                            url: 'http://znieff.fr/znieff/230009093'
+                          -
+                            id: '230009110'
+                            famille: z2
+                            nom: "LA VALLÉE DE L'EURE D'ACQUIGNY À MENILLES, LA BASSE VALLÉE DE L'ITON"
+                            num_regional: '8401'
+                            superficie_ha: 19497.59
+                            nb_especes: 306
+                            url: 'http://znieff.fr/znieff/230009110'
                         items:
                           type: object
                           properties:
                             id:
                               type: string
-                              example: '230009093'
+                              example: '230030469'
                             famille:
                               type: string
-                              example: z2
+                              example: z1
                             nom:
                               type: string
-                              example: 'LA FORÊT DE BORD, LA FORÊT DE LOUVIERS, LE BOIS DE SAINT-DIDIER'
+                              example: 'LA MARE CAILLOUX'
                             num_regional:
                               type: string
-                              example: '8526'
+                              example: '85260007'
                             superficie_ha:
                               type: number
-                              example: 6557.68
-                            surface_ha:
-                              type: number
-                              example: 1309.9354
-                            part_zonage:
-                              type: number
-                              example: 19.976
-                            part_commune:
-                              type: number
-                              example: 48.966
+                              example: 0.06
                             nb_especes:
                               type: integer
-                              example: 167
+                              example: 1
                             url:
                               type: string
-                              example: 'http://localhost:8010/znieff/230009093'
+                              example: 'http://znieff.fr/znieff/230030469'
                       natura:
                         type: array
                         example:
@@ -1694,7 +1649,7 @@ paths:
                             part_commune: 0.093
                             nb_especes: 8
                             nb_habitats: 10
-                            url: 'http://localhost:8010/natura/FR2300128'
+                            url: 'http://znieff.fr/natura/FR2300128'
                         items:
                           type: object
                           properties:
@@ -1727,7 +1682,7 @@ paths:
                               example: 10
                             url:
                               type: string
-                              example: 'http://localhost:8010/natura/FR2300128'
+                              example: 'http://znieff.fr/natura/FR2300128'
                       aires:
                         type: array
                         example:
@@ -1740,7 +1695,7 @@ paths:
                             surface_ha: 0.0103
                             part_zonage: 100
                             part_commune: 0
-                            url: 'http://localhost:8010/ap/FR3200583'
+                            url: 'http://znieff.fr/ap/FR3200583'
                         items:
                           type: object
                           properties:
@@ -1770,7 +1725,7 @@ paths:
                               example: 0
                             url:
                               type: string
-                              example: 'http://localhost:8010/ap/FR3200583'
+                              example: 'http://znieff.fr/ap/FR3200583'
                       nb_sites_geologie:
                         type: integer
                         example: 0
@@ -1782,7 +1737,7 @@ paths:
                         example: 'Portail ZNIEFF — API publique v1 (lecture seule)'
                       documentation:
                         type: string
-                        example: 'http://localhost:8010/api/doc'
+                        example: 'http://znieff.fr/api/doc'
                       source:
                         type: string
                         example: 'INPN · MNHN'
@@ -1938,7 +1893,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T10:50:35+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - Communes
       security: []
@@ -1988,22 +1943,6 @@ paths:
                   data:
                     items:
                       -
-                        cd_ref: 3150
-                        nom: 'Charadrius asiaticus Pallas, 1773'
-                        vern: 'Gravelot asiatique, Pluvier asiatique'
-                        groupe: Oiseaux
-                        nbZonages: 0
-                        nbSites: 0
-                        url: 'http://znieff.fr/espece/3150'
-                      -
-                        cd_ref: 217690
-                        nom: 'Haematopota pluvialis (Linnaeus, 1758)'
-                        vern: Taon
-                        groupe: Insectes
-                        nbZonages: 0
-                        nbSites: 0
-                        url: 'http://znieff.fr/espece/217690'
-                      -
                         cd_ref: 3161
                         nom: 'Pluvialis apricaria (Linnaeus, 1758)'
                         vern: 'Pluvier doré'
@@ -2035,6 +1974,22 @@ paths:
                         nbZonages: 124
                         nbSites: 70
                         url: 'http://znieff.fr/espece/3165'
+                      -
+                        cd_ref: 3150
+                        nom: 'Charadrius asiaticus Pallas, 1773'
+                        vern: 'Gravelot asiatique, Pluvier asiatique'
+                        groupe: Oiseaux
+                        nbZonages: 0
+                        nbSites: 0
+                        url: 'http://znieff.fr/espece/3150'
+                      -
+                        cd_ref: 217690
+                        nom: 'Haematopota pluvialis (Linnaeus, 1758)'
+                        vern: Taon
+                        groupe: Insectes
+                        nbZonages: 0
+                        nbSites: 0
+                        url: 'http://znieff.fr/espece/217690'
                     pagination:
                       total: 6
                       page: 1
@@ -2094,7 +2049,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:36+00:00'
+                    genere_le: '2026-12-08T15:36:32+00:00'
                 properties:
                   data:
                     type: object
@@ -2102,22 +2057,6 @@ paths:
                       items:
                         type: array
                         example:
-                          -
-                            cd_ref: 3150
-                            nom: 'Charadrius asiaticus Pallas, 1773'
-                            vern: 'Gravelot asiatique, Pluvier asiatique'
-                            groupe: Oiseaux
-                            nbZonages: 0
-                            nbSites: 0
-                            url: 'http://znieff.fr/espece/3150'
-                          -
-                            cd_ref: 217690
-                            nom: 'Haematopota pluvialis (Linnaeus, 1758)'
-                            vern: Taon
-                            groupe: Insectes
-                            nbZonages: 0
-                            nbSites: 0
-                            url: 'http://znieff.fr/espece/217690'
                           -
                             cd_ref: 3161
                             nom: 'Pluvialis apricaria (Linnaeus, 1758)'
@@ -2150,30 +2089,46 @@ paths:
                             nbZonages: 124
                             nbSites: 70
                             url: 'http://znieff.fr/espece/3165'
+                          -
+                            cd_ref: 3150
+                            nom: 'Charadrius asiaticus Pallas, 1773'
+                            vern: 'Gravelot asiatique, Pluvier asiatique'
+                            groupe: Oiseaux
+                            nbZonages: 0
+                            nbSites: 0
+                            url: 'http://znieff.fr/espece/3150'
+                          -
+                            cd_ref: 217690
+                            nom: 'Haematopota pluvialis (Linnaeus, 1758)'
+                            vern: Taon
+                            groupe: Insectes
+                            nbZonages: 0
+                            nbSites: 0
+                            url: 'http://znieff.fr/espece/217690'
                         items:
                           type: object
                           properties:
                             cd_ref:
                               type: integer
-                              example: 3150
+                              example: 3161
                             nom:
                               type: string
-                              example: 'Charadrius asiaticus Pallas, 1773'
+                              example: 'Pluvialis apricaria (Linnaeus, 1758)'
                             vern:
                               type: string
-                              example: 'Gravelot asiatique, Pluvier asiatique'
+                              example: 'Pluvier doré'
                             groupe:
                               type: string
                               example: Oiseaux
                             nbZonages:
                               type: integer
-                              example: 0
+                              example: 85
                             nbSites:
                               type: integer
-                              example: 0
+                              example: 145
                             url:
                               type: string
-                              example: 'http://znieff.fr/espece/3150'
+                              example: 'http://znieff.fr/espece/3161'
                       pagination:
                         type: object
                         properties:
@@ -2353,7 +2308,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:36+00:00'
+                        example: '2026-12-08T15:36:32+00:00'
       tags:
         - Espèces
       security: []
@@ -2887,7 +2842,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:36+00:00'
+                    genere_le: '2026-12-08T15:36:32+00:00'
                 properties:
                   data:
                     type: object
@@ -3641,7 +3596,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:36+00:00'
+                        example: '2026-12-08T15:36:32+00:00'
       tags:
         - Espèces
       security: []
@@ -3675,7 +3630,7 @@ paths:
                     aires: 11522
                   meta:
                     api: 'Portail ZNIEFF — API publique v1 (lecture seule)'
-                    documentation: 'http://localhost:8010/api/doc'
+                    documentation: 'http://znieff.fr/api/doc'
                     source: 'INPN · MNHN'
                     licence: 'Données naturalistes rediffusées sous les conditions de réutilisation de l’INPN/MNHN (https://inpn.mnhn.fr/legal) — jamais Licence Ouverte 2.0.'
                     versions:
@@ -3727,7 +3682,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T10:50:26+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -3752,7 +3707,7 @@ paths:
                         example: 'Portail ZNIEFF — API publique v1 (lecture seule)'
                       documentation:
                         type: string
-                        example: 'http://localhost:8010/api/doc'
+                        example: 'http://znieff.fr/api/doc'
                       source:
                         type: string
                         example: 'INPN · MNHN'
@@ -3908,7 +3863,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T10:50:26+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - Général
       security: []
@@ -4054,7 +4009,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:36+00:00'
+                    genere_le: '2026-12-08T15:36:32+00:00'
                 properties:
                   data:
                     type: object
@@ -4305,7 +4260,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:36+00:00'
+                        example: '2026-12-08T15:36:32+00:00'
       tags:
         - Habitats
       security: []
@@ -4652,7 +4607,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:36+00:00'
+                    genere_le: '2026-12-08T15:36:32+00:00'
                 properties:
                   data:
                     type: object
@@ -5175,7 +5130,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:36+00:00'
+                        example: '2026-12-08T15:36:32+00:00'
       tags:
         - Habitats
       security: []
@@ -5305,7 +5260,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:33+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -5500,7 +5455,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:33+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - 'Natura 2000'
       security: []
@@ -6009,7 +5964,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:33+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -6733,7 +6688,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:33+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - 'Natura 2000'
       security: []
@@ -6877,7 +6832,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:33+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -7128,7 +7083,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:33+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - ZNIEFF
       security: []
@@ -7233,165 +7188,105 @@ paths:
                     communes:
                       items:
                         -
-                          insee: '27375'
-                          slug: louviers
-                          nom: Louviers
-                          dept: '27'
-                          surface_ha: 1309.9354
-                          part_zonage: 19.976
-                          part_commune: 48.966
-                        -
-                          insee: '27412'
-                          slug: terres-de-bord
-                          nom: 'Terres de Bord'
-                          dept: '27'
-                          surface_ha: 687.2563
-                          part_zonage: 10.48
-                          part_commune: 30.167
-                        -
-                          insee: '27469'
-                          slug: pont-de-larche
-                          nom: "Pont-de-l'Arche"
-                          dept: '27'
-                          surface_ha: 675.9377
-                          part_zonage: 10.308
-                          part_commune: 70.359
-                        -
                           insee: '27188'
                           slug: criquebeuf-sur-seine
                           nom: Criquebeuf-sur-Seine
                           dept: '27'
-                          surface_ha: 598.1895
-                          part_zonage: 9.122
-                          part_commune: 41.16
                         -
                           insee: '27351'
                           slug: incarville
                           nom: Incarville
                           dept: '27'
-                          surface_ha: 565.5154
-                          part_zonage: 8.624
-                          part_commune: 86.03
-                        -
-                          insee: '27322'
-                          slug: la-haye-malherbe
-                          nom: 'La Haye-Malherbe'
-                          dept: '27'
-                          surface_ha: 494.0938
-                          part_zonage: 7.535
-                          part_commune: 47.856
-                        -
-                          insee: '27394'
-                          slug: martot
-                          nom: Martot
-                          dept: '27'
-                          surface_ha: 461.493
-                          part_zonage: 7.037
-                          part_commune: 53.407
-                        -
-                          insee: '27534'
-                          slug: saint-didier-des-bois
-                          nom: Saint-Didier-des-Bois
-                          dept: '27'
-                          surface_ha: 444.1875
-                          part_zonage: 6.774
-                          part_commune: 76.212
-                        -
-                          insee: '27365'
-                          slug: lery
-                          nom: Léry
-                          dept: '27'
-                          surface_ha: 425.1487
-                          part_zonage: 6.483
-                          part_commune: 49.15
-                        -
-                          insee: '27196'
-                          slug: les-damps
-                          nom: 'Les Damps'
-                          dept: '27'
-                          surface_ha: 325.7587
-                          part_zonage: 4.968
-                          part_commune: 68.499
-                        -
-                          insee: '27528'
-                          slug: le-vaudreuil
-                          nom: 'Le Vaudreuil'
-                          dept: '27'
-                          surface_ha: 203.7094
-                          part_zonage: 3.106
-                          part_commune: 37.563
                         -
                           insee: '27313'
                           slug: la-harengere
                           nom: 'La Harengère'
                           dept: '27'
-                          surface_ha: 159.6976
-                          part_zonage: 2.435
-                          part_commune: 40.774
-                        -
-                          insee: '27545'
-                          slug: saint-germain-de-pasquier
-                          nom: Saint-Germain-de-Pasquier
-                          dept: '27'
-                          surface_ha: 54.8987
-                          part_zonage: 0.837
-                          part_commune: 27.791
                         -
                           insee: '27321'
                           slug: la-haye-le-comte
                           nom: 'La Haye-le-Comte'
                           dept: '27'
-                          surface_ha: 41.2808
-                          part_zonage: 0.63
-                          part_commune: 12.549
                         -
-                          insee: '27701'
-                          slug: val-de-reuil
-                          nom: Val-de-Reuil
+                          insee: '27322'
+                          slug: la-haye-malherbe
+                          nom: 'La Haye-Malherbe'
                           dept: '27'
-                          surface_ha: 39.4993
-                          part_zonage: 0.602
-                          part_commune: 1.499
                         -
-                          insee: '27700'
-                          slug: vraiville
-                          nom: Vraiville
+                          insee: '27365'
+                          slug: lery
+                          nom: Léry
                           dept: '27'
-                          surface_ha: 33.5726
-                          part_zonage: 0.512
-                          part_commune: 5.328
                         -
-                          insee: '27529'
-                          slug: saint-cyr-la-campagne
-                          nom: Saint-Cyr-la-Campagne
+                          insee: '27196'
+                          slug: les-damps
+                          nom: 'Les Damps'
                           dept: '27'
-                          surface_ha: 18.6712
-                          part_zonage: 0.285
-                          part_commune: 6.236
                         -
-                          insee: '76640'
-                          slug: saint-pierre-les-elbeuf
-                          nom: Saint-Pierre-lès-Elbeuf
-                          dept: '76'
-                          surface_ha: 8.0175
-                          part_zonage: 0.122
-                          part_commune: 1.248
-                        -
-                          insee: '27624'
-                          slug: surville
-                          nom: Surville
+                          insee: '27528'
+                          slug: le-vaudreuil
+                          nom: 'Le Vaudreuil'
                           dept: '27'
-                          surface_ha: 7.3167
-                          part_zonage: 0.112
-                          part_commune: 1.273
+                        -
+                          insee: '27375'
+                          slug: louviers
+                          nom: Louviers
+                          dept: '27'
                         -
                           insee: '27382'
                           slug: mandeville
                           nom: Mandeville
                           dept: '27'
-                          surface_ha: 3.5018
-                          part_zonage: 0.053
-                          part_commune: 1.275
+                        -
+                          insee: '27394'
+                          slug: martot
+                          nom: Martot
+                          dept: '27'
+                        -
+                          insee: '27469'
+                          slug: pont-de-larche
+                          nom: "Pont-de-l'Arche"
+                          dept: '27'
+                        -
+                          insee: '27529'
+                          slug: saint-cyr-la-campagne
+                          nom: Saint-Cyr-la-Campagne
+                          dept: '27'
+                        -
+                          insee: '27534'
+                          slug: saint-didier-des-bois
+                          nom: Saint-Didier-des-Bois
+                          dept: '27'
+                        -
+                          insee: '27545'
+                          slug: saint-germain-de-pasquier
+                          nom: Saint-Germain-de-Pasquier
+                          dept: '27'
+                        -
+                          insee: '76640'
+                          slug: saint-pierre-les-elbeuf
+                          nom: Saint-Pierre-lès-Elbeuf
+                          dept: '76'
+                        -
+                          insee: '27624'
+                          slug: surville
+                          nom: Surville
+                          dept: '27'
+                        -
+                          insee: '27412'
+                          slug: terres-de-bord
+                          nom: 'Terres de Bord'
+                          dept: '27'
+                        -
+                          insee: '27701'
+                          slug: val-de-reuil
+                          nom: Val-de-Reuil
+                          dept: '27'
+                        -
+                          insee: '27700'
+                          slug: vraiville
+                          nom: Vraiville
+                          dept: '27'
                       pagination:
                         total: 20
                         page: 1
@@ -7546,7 +7441,7 @@ paths:
                         version: 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024'
                         importe_le: '2026-12-07'
                         nb_entites: 8598
-                    genere_le: '2026-12-08T11:00:33+00:00'
+                    genere_le: '2026-12-08T15:36:30+00:00'
                 properties:
                   data:
                     type: object
@@ -7659,189 +7554,120 @@ paths:
                             type: array
                             example:
                               -
-                                insee: '27375'
-                                slug: louviers
-                                nom: Louviers
-                                dept: '27'
-                                surface_ha: 1309.9354
-                                part_zonage: 19.976
-                                part_commune: 48.966
-                              -
-                                insee: '27412'
-                                slug: terres-de-bord
-                                nom: 'Terres de Bord'
-                                dept: '27'
-                                surface_ha: 687.2563
-                                part_zonage: 10.48
-                                part_commune: 30.167
-                              -
-                                insee: '27469'
-                                slug: pont-de-larche
-                                nom: "Pont-de-l'Arche"
-                                dept: '27'
-                                surface_ha: 675.9377
-                                part_zonage: 10.308
-                                part_commune: 70.359
-                              -
                                 insee: '27188'
                                 slug: criquebeuf-sur-seine
                                 nom: Criquebeuf-sur-Seine
                                 dept: '27'
-                                surface_ha: 598.1895
-                                part_zonage: 9.122
-                                part_commune: 41.16
                               -
                                 insee: '27351'
                                 slug: incarville
                                 nom: Incarville
                                 dept: '27'
-                                surface_ha: 565.5154
-                                part_zonage: 8.624
-                                part_commune: 86.03
-                              -
-                                insee: '27322'
-                                slug: la-haye-malherbe
-                                nom: 'La Haye-Malherbe'
-                                dept: '27'
-                                surface_ha: 494.0938
-                                part_zonage: 7.535
-                                part_commune: 47.856
-                              -
-                                insee: '27394'
-                                slug: martot
-                                nom: Martot
-                                dept: '27'
-                                surface_ha: 461.493
-                                part_zonage: 7.037
-                                part_commune: 53.407
-                              -
-                                insee: '27534'
-                                slug: saint-didier-des-bois
-                                nom: Saint-Didier-des-Bois
-                                dept: '27'
-                                surface_ha: 444.1875
-                                part_zonage: 6.774
-                                part_commune: 76.212
-                              -
-                                insee: '27365'
-                                slug: lery
-                                nom: Léry
-                                dept: '27'
-                                surface_ha: 425.1487
-                                part_zonage: 6.483
-                                part_commune: 49.15
-                              -
-                                insee: '27196'
-                                slug: les-damps
-                                nom: 'Les Damps'
-                                dept: '27'
-                                surface_ha: 325.7587
-                                part_zonage: 4.968
-                                part_commune: 68.499
-                              -
-                                insee: '27528'
-                                slug: le-vaudreuil
-                                nom: 'Le Vaudreuil'
-                                dept: '27'
-                                surface_ha: 203.7094
-                                part_zonage: 3.106
-                                part_commune: 37.563
                               -
                                 insee: '27313'
                                 slug: la-harengere
                                 nom: 'La Harengère'
                                 dept: '27'
-                                surface_ha: 159.6976
-                                part_zonage: 2.435
-                                part_commune: 40.774
-                              -
-                                insee: '27545'
-                                slug: saint-germain-de-pasquier
-                                nom: Saint-Germain-de-Pasquier
-                                dept: '27'
-                                surface_ha: 54.8987
-                                part_zonage: 0.837
-                                part_commune: 27.791
                               -
                                 insee: '27321'
                                 slug: la-haye-le-comte
                                 nom: 'La Haye-le-Comte'
                                 dept: '27'
-                                surface_ha: 41.2808
-                                part_zonage: 0.63
-                                part_commune: 12.549
                               -
-                                insee: '27701'
-                                slug: val-de-reuil
-                                nom: Val-de-Reuil
+                                insee: '27322'
+                                slug: la-haye-malherbe
+                                nom: 'La Haye-Malherbe'
                                 dept: '27'
-                                surface_ha: 39.4993
-                                part_zonage: 0.602
-                                part_commune: 1.499
                               -
-                                insee: '27700'
-                                slug: vraiville
-                                nom: Vraiville
+                                insee: '27365'
+                                slug: lery
+                                nom: Léry
                                 dept: '27'
-                                surface_ha: 33.5726
-                                part_zonage: 0.512
-                                part_commune: 5.328
                               -
-                                insee: '27529'
-                                slug: saint-cyr-la-campagne
-                                nom: Saint-Cyr-la-Campagne
+                                insee: '27196'
+                                slug: les-damps
+                                nom: 'Les Damps'
                                 dept: '27'
-                                surface_ha: 18.6712
-                                part_zonage: 0.285
-                                part_commune: 6.236
                               -
-                                insee: '76640'
-                                slug: saint-pierre-les-elbeuf
-                                nom: Saint-Pierre-lès-Elbeuf
-                                dept: '76'
-                                surface_ha: 8.0175
-                                part_zonage: 0.122
-                                part_commune: 1.248
-                              -
-                                insee: '27624'
-                                slug: surville
-                                nom: Surville
+                                insee: '27528'
+                                slug: le-vaudreuil
+                                nom: 'Le Vaudreuil'
                                 dept: '27'
-                                surface_ha: 7.3167
-                                part_zonage: 0.112
-                                part_commune: 1.273
+                              -
+                                insee: '27375'
+                                slug: louviers
+                                nom: Louviers
+                                dept: '27'
                               -
                                 insee: '27382'
                                 slug: mandeville
                                 nom: Mandeville
                                 dept: '27'
-                                surface_ha: 3.5018
-                                part_zonage: 0.053
-                                part_commune: 1.275
+                              -
+                                insee: '27394'
+                                slug: martot
+                                nom: Martot
+                                dept: '27'
+                              -
+                                insee: '27469'
+                                slug: pont-de-larche
+                                nom: "Pont-de-l'Arche"
+                                dept: '27'
+                              -
+                                insee: '27529'
+                                slug: saint-cyr-la-campagne
+                                nom: Saint-Cyr-la-Campagne
+                                dept: '27'
+                              -
+                                insee: '27534'
+                                slug: saint-didier-des-bois
+                                nom: Saint-Didier-des-Bois
+                                dept: '27'
+                              -
+                                insee: '27545'
+                                slug: saint-germain-de-pasquier
+                                nom: Saint-Germain-de-Pasquier
+                                dept: '27'
+                              -
+                                insee: '76640'
+                                slug: saint-pierre-les-elbeuf
+                                nom: Saint-Pierre-lès-Elbeuf
+                                dept: '76'
+                              -
+                                insee: '27624'
+                                slug: surville
+                                nom: Surville
+                                dept: '27'
+                              -
+                                insee: '27412'
+                                slug: terres-de-bord
+                                nom: 'Terres de Bord'
+                                dept: '27'
+                              -
+                                insee: '27701'
+                                slug: val-de-reuil
+                                nom: Val-de-Reuil
+                                dept: '27'
+                              -
+                                insee: '27700'
+                                slug: vraiville
+                                nom: Vraiville
+                                dept: '27'
                             items:
                               type: object
                               properties:
                                 insee:
                                   type: string
-                                  example: '27375'
+                                  example: '27188'
                                 slug:
                                   type: string
-                                  example: louviers
+                                  example: criquebeuf-sur-seine
                                 nom:
                                   type: string
-                                  example: Louviers
+                                  example: Criquebeuf-sur-Seine
                                 dept:
                                   type: string
                                   example: '27'
-                                surface_ha:
-                                  type: number
-                                  example: 1309.9354
-                                part_zonage:
-                                  type: number
-                                  example: 19.976
-                                part_commune:
-                                  type: number
-                                  example: 48.966
                           pagination:
                             type: object
                             properties:
@@ -8164,7 +7990,7 @@ paths:
                                 example: 8598
                       genere_le:
                         type: string
-                        example: '2026-12-08T11:00:33+00:00'
+                        example: '2026-12-08T15:36:30+00:00'
       tags:
         - ZNIEFF
       security: []

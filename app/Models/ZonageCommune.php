@@ -5,14 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
 /**
- * Pivot ZNIEFF × commune : une ligne = un croisement précalculé
- * (surface d'intersection et parts dans les deux sens).
+ * Pivot ZNIEFF × commune : une ligne = une commune rattachée à la zone
+ * par le référentiel officiel INPN (REF_COM.csv) — identique à
+ * l'Observatoire des ABC. Aucune surface ni part calculée : pas de
+ * croisement géométrique.
  *
  * @property string $zonage_id
  * @property string $insee
- * @property float $surface_ha
- * @property float $part_zonage
- * @property float $part_commune
  */
 class ZonageCommune extends Pivot
 {
@@ -22,14 +21,5 @@ class ZonageCommune extends Pivot
 
     public $incrementing = false;
 
-    protected $fillable = ['zonage_id', 'insee', 'surface_ha', 'part_zonage', 'part_commune'];
-
-    protected function casts(): array
-    {
-        return [
-            'surface_ha' => 'float',
-            'part_zonage' => 'float',
-            'part_commune' => 'float',
-        ];
-    }
+    protected $fillable = ['zonage_id', 'insee'];
 }

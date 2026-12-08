@@ -107,25 +107,22 @@ const urlGroupe = (g) => ziggyRoute(
         </div>
 
         <h2>Communes concernées</h2>
-        <p class="lead">{{ nbCommunes }} commune{{ nbCommunes > 1 ? 's' : '' }} intersectée{{ nbCommunes > 1 ? 's' : '' }} par le périmètre.</p>
+        <p class="lead">{{ nbCommunes }} commune{{ nbCommunes > 1 ? 's' : '' }} rattachée{{ nbCommunes > 1 ? 's' : '' }} à la zone par le référentiel INPN (REF_COM).</p>
         <div v-if="communes.length > 0" class="plate">
             <table>
                 <thead>
-                    <tr><th>Commune</th><th>Superficie concernée</th><th>Part du zonage</th><th>Territoire communal couvert</th></tr>
+                    <tr><th>Commune</th></tr>
                 </thead>
                 <tbody>
                     <tr v-for="c in communes" :key="c.slug">
                         <td><Link :href="route('commune.show', c.slug)">{{ c.nom }}</Link> <small>({{ c.dept }})</small></td>
-                        <td>{{ c.surface_ha }}</td>
-                        <td>{{ c.part_zonage }}</td>
-                        <td><strong>{{ c.part_commune }}</strong></td>
                     </tr>
                 </tbody>
             </table>
             <ListePager :pagination="pagination" :only="['communes', 'pagination']" />
             <p class="hint">
-                Surfaces d'intersection calculées par le pipeline du portail (géométrie INPN × contours
-                communaux IGN AdminExpress, en Lambert-93), écart de mesure ≈ ± 1 %.
+                Communes rattachées à la zone par le référentiel officiel INPN (REF_COM.csv),
+                identique à l'Observatoire des ABC.
             </p>
         </div>
 

@@ -16,31 +16,28 @@ use Illuminate\Support\Facades\DB;
 final class Croisements
 {
     /**
-     * Zonages ZNIEFF touchant une commune, triés par part du territoire
-     * communal couvert (décroissant) — les grandes ZNIEFF II d'abord.
+     * Zonages ZNIEFF rattachés à une commune par le référentiel officiel
+     * INPN (REF_COM.csv — même source que l'Observatoire des ABC) : triés
+     * par type (ZNIEFF I avant II) puis par nom. Aucune surface
+     * d'intersection ni part : le pivot ne contient que les clés.
      *
-     * @return array<int, array{id: string, famille: string, nom: string, num_regional: ?string, superficie_ha: ?float, surface_ha: float, part_zonage: float, part_commune: float}>
+     * @return array<int, array{id: string, famille: string, nom: string, num_regional: ?string, superficie_ha: ?float}>
      */
     public static function zonagesCommune(string $insee): array
     {
-        return self::rows(
-            'zonage_communes as p',
-            'zonages as z',
-            'z.id',
-            'p.zonage_id',
-            $insee,
-            ['z.id', 'z.famille', 'z.nom', 'z.num_regional', 'z.superficie_ha'],
-            'p.part_commune'
-        )->map(fn ($r) => [
-            'id' => (string) $r->id,
-            'famille' => (string) $r->famille,
-            'nom' => (string) $r->nom,
-            'num_regional' => $r->num_regional !== null ? (string) $r->num_regional : null,
-            'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
-            'surface_ha' => (float) $r->p_surface_ha,
-            'part_zonage' => (float) $r->part_zonage,
-            'part_commune' => (float) $r->part_commune,
-        ])->all();
+        return DB::table('zonage_communes as p')
+            ->join('zonages as z', 'z.id', '=', 'p.zonage_id')
+            ->where('p.insee', $insee)
+            ->orderBy('z.famille')
+            ->orderBy('z.nom')
+            ->get(['z.id', 'z.famille', 'z.nom', 'z.num_regional', 'z.superficie_ha'])
+            ->map(fn ($r) => [
+                'id' => (string) $r->id,
+                'famille' => (string) $r->famille,
+                'nom' => (string) $r->nom,
+                'num_regional' => $r->num_regional !== null ? (string) $r->num_regional : null,
+                'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
+            ])->all();
     }
 
     /**
@@ -97,14 +94,22 @@ final class Croisements
     }
 
     /**
-     * Communes d'un zonage ZNIEFF, triées par surface d'intersection
-     * décroissante (table de croisement de la fiche).
+     * Communes d'un zonage ZNIEFF (référentiel INPN REF_COM.csv), triées
+     * par nom — aucune surface d'intersection dans le pivot.
      *
-     * @return array<int, array{insee: string, slug: string, nom: string, dept: string, surface_ha: float, part_zonage: float, part_commune: float}>
+     * @return array<int, array{insee: string, slug: string, nom: string, dept: string}>
      */
     public static function communesZonage(string $zonageId): array
     {
-        return self::communes('zonage_communes', 'zonage_id', $zonageId);
+        return self::communesZonageQuery($zonageId)
+            ->get(['c.insee', 'c.slug', 'c.nom', 'c.dept'])
+            ->map(fn ($r) => [
+                'insee' => (string) $r->insee,
+                'slug' => (string) $r->slug,
+                'nom' => (string) $r->nom,
+                'dept' => (string) $r->dept,
+            ])
+            ->all();
     }
 
     /** Communes d'un site Natura 2000. */
@@ -122,14 +127,28 @@ final class Croisements
     /**
      * Communes d'un zonage ZNIEFF, paginées : la liste complète n'est
      * jamais envoyée dans les props d'une fiche (convention « pagination
-     * serveur », AGENTS.md). Le chapeau a besoin du total et de la commune
-     * la plus couverte — calculés sur le périmètre entier, hors page.
+     * serveur », AGENTS.md). Le chapeau n'a besoin que du total.
      *
-     * @return array{total: int, page: int, derniere: int, items: array<int, array{insee: string, slug: string, nom: string, dept: string, surface_ha: float, part_zonage: float, part_commune: float}>, principale: ?array{nom: string, part_commune: float}}
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{insee: string, slug: string, nom: string, dept: string}>}
      */
     public static function communesZonagePagine(string $zonageId, int $page, int $parPage): array
     {
-        return self::communesPaginees('zonage_communes', 'zonage_id', $zonageId, $page, $parPage);
+        $total = (int) DB::table('zonage_communes')->where('zonage_id', $zonageId)->count();
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $items = self::communesZonageQuery($zonageId)
+            ->forPage($page, $parPage)
+            ->get(['c.insee', 'c.slug', 'c.nom', 'c.dept'])
+            ->map(fn ($r) => [
+                'insee' => (string) $r->insee,
+                'slug' => (string) $r->slug,
+                'nom' => (string) $r->nom,
+                'dept' => (string) $r->dept,
+            ])
+            ->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
     }
 
     /** Communes d'un site Natura 2000, paginées (même contrat). */
@@ -313,6 +332,20 @@ final class Croisements
                 ? ['nom' => (string) $principale->nom, 'part_commune' => (float) $principale->part_commune]
                 : null,
         ];
+    }
+
+    /**
+     * Communes d'un zonage ZNIEFF (pivot REF_COM, clés seules), triées
+     * par nom de commune.
+     *
+     * @return Builder
+     */
+    private static function communesZonageQuery(string $zonageId)
+    {
+        return DB::table('zonage_communes as p')
+            ->join('communes as c', 'c.insee', '=', 'p.insee')
+            ->where('p.zonage_id', $zonageId)
+            ->orderBy('c.nom');
     }
 
     /**

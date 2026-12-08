@@ -66,9 +66,13 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.commune.nom', 'Louviers')
             ->assertJsonPath('data.commune.has_abc', true)
             ->assertJsonCount(2, 'data.zonages')
-            ->assertJsonPath('data.zonages.0.id', '230009093')
+            // tri façon Observatoire des ABC : ZNIEFF I avant II
+            ->assertJsonPath('data.zonages.0.id', '230030467')
+            // 60400 (Triton crêté) est en sensibilité SINP nationale ici : exclue du compteur
+            ->assertJsonPath('data.zonages.0.nb_especes', 0)
+            ->assertJsonPath('data.zonages.1.id', '230009093')
             // 2 espèces déterminantes visibles (999001 confidentielle exclue du compteur)
-            ->assertJsonPath('data.zonages.0.nb_especes', 2)
+            ->assertJsonPath('data.zonages.1.nb_especes', 2)
             ->assertJsonCount(1, 'data.natura')
             ->assertJsonPath('data.natura.0.code', 'FR2300128')
             ->assertJsonPath('data.natura.0.nb_especes', 2)

@@ -40,13 +40,9 @@ class FicheZonageTest extends TestCase
             ->where('zonage.date_modif_geo', '15 juillet 2024')
             ->where('zonage.url_inpn', 'https://inpn.mnhn.fr/zone/znieff/230009093')
             ->where('nbCommunes', 2)
-            // tri par surface d'intersection décroissante : Acquigny (1 661 ha) avant Louviers (1 340 ha)
+            // tri alphabétique (pivot REF_COM, clés seules) : Acquigny avant Louviers
             ->where('communes.0.slug', 'acquigny')
-            ->where('communes.0.surface_ha', '1 661,22 ha')
-            ->where('communes.0.part_zonage', '25,3 %')
-            ->where('communes.0.part_commune', '88,2 %')
             ->where('communes.1.slug', 'louviers')
-            ->where('communes.1.part_commune', '49,5 %')
             // pas de ZNIEFF II de rattachement sur une Z2
             ->where('parent', null)
             ->has('enfants', 1)
@@ -79,7 +75,6 @@ class FicheZonageTest extends TestCase
                 && str_contains($c, 'depuis le 1ᵉʳ janvier 1982')
                 && str_contains($c, '6 557,68 ha')
                 && str_contains($c, '2 communes')
-                && str_contains($c, 'dont Acquigny couverte à 88,2 %')
                 && str_contains($c, 'hors espèces confidentielles'))
             // anti thin-content : meta dérivée du chapeau, sans HTML
             ->where('meta.description', fn (string $m) => $m !== '' && ! str_contains($m, '<'))
@@ -113,7 +108,7 @@ class FicheZonageTest extends TestCase
         $page1->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Zonages/Show')
             ->has('communes', 25)
-            // première page : les premières communes triées par surface décroissante
+            // première page : tri alphabétique des noms de communes
             ->where('communes.0.slug', 'commune-test-1')
             ->where('nbCommunes', 30)
             ->where('pagination.page', 1)
@@ -121,14 +116,15 @@ class FicheZonageTest extends TestCase
             ->where('pagination.url_suivante', fn (string $u) => str_contains($u, 'page=2'))
             ->where('pagination.url_precedente', null)
             // le chapeau couvre le périmètre entier, pas la page seule
-            ->where('chapeau', fn (string $c) => str_contains($c, '88,5 %'))
+            ->where('chapeau', fn (string $c) => str_contains($c, '30 communes'))
         );
 
         $page2 = $this->get('/znieff/230099999?page=2');
         $page2->assertOk();
         $page2->assertInertia(fn (AssertableInertia $page) => $page
             ->has('communes', 5)
-            ->where('communes.0.slug', 'commune-test-26')
+            // tri alphabétique : « Commune test 5 »…« Commune test 9 » en page 2
+            ->where('communes.0.slug', 'commune-test-5')
             ->where('pagination.page', 2)
             ->where('pagination.url_precedente', fn (string $u) => str_contains($u, 'page=1'))
             ->where('pagination.url_suivante', null)
@@ -270,9 +266,9 @@ class FicheZonageTest extends TestCase
     }
 
     /**
-     * Une ZNIEFF de 30 communes (une page de 25 ne suffit pas), dont la
-     * commune la plus couverte (part_commune max) n'est pas la première
-     * de la liste — pour vérifier le chapeau.
+     * Une ZNIEFF de 30 communes (une page de 25 ne suffit pas) — pour
+     * vérifier la pagination serveur de la liste des communes (pivot
+     * REF_COM, tri alphabétique des noms).
      */
     private function semeZnieffTrenteCommunes(): void
     {
@@ -289,7 +285,6 @@ class FicheZonageTest extends TestCase
             ];
             $pivot[] = [
                 'zonage_id' => '230099999', 'insee' => str_pad((string) (90000 + $i), 5, '0', STR_PAD_LEFT),
-                'surface_ha' => 200 - $i, 'part_zonage' => 1.11, 'part_commune' => $i === 30 ? 88.5 : 1.0,
             ];
         }
         DB::table('communes')->insert($lignes);

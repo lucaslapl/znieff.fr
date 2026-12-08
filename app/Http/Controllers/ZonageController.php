@@ -107,7 +107,7 @@ class ZonageController extends Controller
             'date_crea' => $zonage->date_crea?->toDateString(),
             'date_modif_geo' => $zonage->date_modif_geo?->toDateString(),
         ];
-        $chapeau = Chapeaux::znieff($chapeauArgs, $communes['total'], $communes['principale']);
+        $chapeau = Chapeaux::znieff($chapeauArgs, $communes['total']);
 
         $url = route('znieff.show', $zonage->id);
 
@@ -136,7 +136,7 @@ class ZonageController extends Controller
                 'geojson' => '/geo/zonages/'.$zonage->famille.'/'.$zonage->id.'.geojson',
             ],
             'chapeau' => $chapeau,
-            'chapeauFaits' => Chapeaux::znieffFaits($chapeauArgs, $communes['total'], $communes['principale']),
+            'chapeauFaits' => Chapeaux::znieffFaits($chapeauArgs, $communes['total']),
             'parent' => $parent !== null ? [
                 'id' => $parent->id,
                 'nom' => $parent->nom,
@@ -151,9 +151,6 @@ class ZonageController extends Controller
                 'slug' => $c['slug'],
                 'nom' => $c['nom'],
                 'dept' => $c['dept'],
-                'surface_ha' => Chapeaux::ha($c['surface_ha']),
-                'part_zonage' => Chapeaux::pct($c['part_zonage']),
-                'part_commune' => Chapeaux::pct($c['part_commune']),
             ], $communes['items']),
             'nbCommunes' => $communes['total'],
             'pagination' => $this->paginationFiche('znieff.show', ['id' => $zonage->id], $communes['page'], self::PAR_PAGE, $communes['total']),

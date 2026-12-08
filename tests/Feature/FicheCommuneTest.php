@@ -38,14 +38,14 @@ class FicheCommuneTest extends TestCase
             ->where('nbZonages', 2)
             ->where('nbNatura', 1)
             ->where('nbAires', 1)
-            // tri : part du territoire communal décroissante → ZNIEFF II d'abord
-            ->where('zonages.0.id', '230009093')
-            ->where('zonages.0.part_commune', '49,5 %')
-            ->where('zonages.0.badge', 'znieff2')
+            // tri façon Observatoire des ABC : ZNIEFF I avant II, puis nom
+            ->where('zonages.0.id', '230030467')
+            ->where('zonages.0.badge', 'znieff1')
             // compteur d'espèces déterminantes (hors confidentielles) par zonage
-            ->where('zonages.0.nb_especes', 2)
-            ->where('zonages.1.id', '230030467')
-            ->where('zonages.1.nb_especes', 1)
+            ->where('zonages.0.nb_especes', 1)
+            ->where('zonages.1.id', '230009093')
+            ->where('zonages.1.badge', 'znieff2')
+            ->where('zonages.1.nb_especes', 2)
             ->where('natura.0.code', 'FR2300128')
             ->where('natura.0.nb_especes', 2)
             ->where('natura.0.nb_habitats', 2)

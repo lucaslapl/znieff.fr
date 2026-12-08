@@ -116,9 +116,8 @@ class CommuneController extends Controller
                 'famille' => $z['famille'],
                 'badge' => $z['famille'] === 'z1' ? 'znieff1' : 'znieff2',
                 'nom' => $z['nom'],
+                'num_regional' => $z['num_regional'],
                 'superficie_ha' => Chapeaux::ha($z['superficie_ha']),
-                'surface_ha' => Chapeaux::ha($z['surface_ha']),
-                'part_commune' => Chapeaux::pct($z['part_commune']),
                 'nb_especes' => (int) ($compteurs['znieff'][$z['id']] ?? 0),
             ], $zonages),
             'natura' => array_map(fn (array $s) => [

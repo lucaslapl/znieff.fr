@@ -78,9 +78,14 @@ class InpnImportService
             $origines = []; // pas de géométries lues
             $this->ecrireZonages($attrs, array_keys($attrs), $origines);
             $nbEsp = $this->importZnieffEspeces($dir, array_keys($attrs), $tick);
+            // Le rattachement communes vient de REF_COM.csv (attributaire) :
+            // il est rempli même sans PostGIS, comme sur l'Observatoire des
+            // ABC. Sans --dept filtre (le périmètre de zones ignore --dept
+            // dans ce mode, on reste cohérent).
+            $rattachement = $this->importZnieffCommunes($dir, array_keys($attrs), null, $tick);
             $this->registrer('znieff', count($attrs));
 
-            return ['zones' => count($attrs), 'especes' => $nbEsp, 'geometries' => 0, 'intersections' => 0, 'spatial' => false];
+            return ['zones' => count($attrs), 'especes' => $nbEsp, 'geometries' => 0, 'intersections' => $rattachement['nb'], 'communes_manquantes' => $rattachement['communes_manquantes'], 'spatial' => false];
         }
 
         $this->exigerReferentielCommunal();
@@ -92,7 +97,10 @@ class InpnImportService
         $ids = $this->perimetre('portail_tmp_znieff', $dept, array_keys($attrs));
         $this->ecrireZonages($attrs, $ids, $origines);
         $nbEsp = $this->importZnieffEspeces($dir, $ids, $tick);
-        $croisement = $this->spatial->croiser('zonage_communes', 'zonage_id', 'portail_tmp_znieff');
+        // Rattachement ZNIEFF ↔ communes depuis REF_COM.csv (référentiel
+        // officiel INPN, comme l'Observatoire des ABC) — PAS de croisement
+        // géométrique ST_Intersects, jugé non fiable.
+        $rattachement = $this->importZnieffCommunes($dir, $ids, $dept, $tick);
         $this->spatial->reporterMesures('zonages', 'id', 'portail_tmp_znieff');
         $this->registrer('znieff', count($ids));
 
@@ -113,11 +121,89 @@ class InpnImportService
             'zones' => count($ids),
             'especes' => $nbEsp,
             'geometries' => $nbGeom,
-            'intersections' => $croisement['nb'],
-            'communes_manquantes' => $croisement['communes_manquantes'],
+            'intersections' => $rattachement['nb'],
+            'communes_manquantes' => $rattachement['communes_manquantes'],
             'geojson' => $fichiersGeojson,
             'spatial' => true,
         ];
+    }
+
+    /**
+     * Pivot ZNIEFF × communes depuis le référentiel officiel INPN
+     * (ZNIEFF/REF_COM.csv) — exactement comme l'Observatoire des ABC :
+     * aucune géométrie, aucune surface d'intersection ni part calculée.
+     * REF_COM.csv porte le NM_SFFZN (clé de zonages.id) : filtre direct
+     * sur le périmètre.
+     *
+     * Ne garde que les communes du référentiel communal (FK vers
+     * communes.insee) — et, avec --dept, celles du département courant.
+     *
+     * @param  array<int, string>  $ids  périmètre actif (NM_SFFZN)
+     * @return array{nb: int, communes_manquantes: int}
+     */
+    private function importZnieffCommunes(string $dir, array $ids, ?string $dept, ?callable $tick): array
+    {
+        $fichier = $dir.'/ZNIEFF/REF_COM.csv';
+        DB::table('zonage_communes')->delete();
+        if (! is_file($fichier)) {
+            Log::warning('REF_COM.csv absent : aucun rattachement ZNIEFF↔communes importé.', ['fichier' => $fichier]);
+
+            return ['nb' => 0, 'communes_manquantes' => 0];
+        }
+
+        $perimetre = array_flip($ids);
+        $queryCommunes = DB::table('communes');
+        if ($dept !== null) {
+            $queryCommunes->where('dept', $dept);
+        }
+        $connues = array_flip($queryCommunes->pluck('insee')->all());
+        if ($connues === []) {
+            Log::warning('Référentiel communal vide : pivot ZNIEFF↔communes non rempli (lancer portail:refresh-communes).');
+
+            return ['nb' => 0, 'communes_manquantes' => 0];
+        }
+
+        $count = 0;
+        $manquantes = 0;
+        $chunk = [];
+        $seen = [];
+        foreach ($this->csv->iterate($fichier) as $rec) {
+            if (($rec['fg_supp'] ?? '') === 'true') {
+                continue;
+            }
+            $nat = trim((string) ($rec['nm_sffzn'] ?? ''));
+            if ($nat === '' || ! isset($perimetre[$nat])) {
+                continue; // zone hors périmètre (supprimée ou hors --dept)
+            }
+            $insee = $this->spatial->codeCommune($rec['cd_sig_commune'] ?? null);
+            if ($insee === null) {
+                continue;
+            }
+            if (! isset($connues[$insee])) {
+                $manquantes++;
+
+                continue; // commune hors référentiel (ou hors département)
+            }
+            $key = $nat.'|'.$insee;
+            if (isset($seen[$key])) {
+                continue; // doublon : PK composite
+            }
+            $seen[$key] = true;
+            $chunk[] = ['zonage_id' => $nat, 'insee' => $insee];
+            $count++;
+            if (count($chunk) >= self::BATCH) {
+                DB::table('zonage_communes')->insert($chunk);
+                $chunk = [];
+                if ($tick !== null) {
+                    $tick(self::BATCH);
+                }
+            }
+        }
+        if ($chunk !== []) {
+            DB::table('zonage_communes')->insert($chunk);
+        }
+
+        return ['nb' => $count, 'communes_manquantes' => $manquantes];
     }
 
     /**

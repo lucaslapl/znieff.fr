@@ -43,11 +43,10 @@ class Commune extends Model
         ];
     }
 
-    /** Zonages ZNIEFF touchant la commune (avec surfaces précalculées). */
+    /** Zonages ZNIEFF rattachés à la commune (REF_COM.csv, clés seules). */
     public function zonages(): BelongsToMany
     {
-        return $this->belongsToMany(Zonage::class, 'zonage_communes', 'insee', 'zonage_id')
-            ->withPivot(['surface_ha', 'part_zonage', 'part_commune']);
+        return $this->belongsToMany(Zonage::class, 'zonage_communes', 'insee', 'zonage_id');
     }
 
     /** Sites Natura 2000 touchant la commune. */

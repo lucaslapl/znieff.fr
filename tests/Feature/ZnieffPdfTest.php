@@ -111,7 +111,7 @@ class ZnieffPdfTest extends TestCase
             'url_inpn' => 'https://inpn.mnhn.fr/zone/znieff/230099999',
         ]);
         DB::table('zonage_communes')->insert([
-            'zonage_id' => '230099999', 'insee' => '27375', 'surface_ha' => 10.0, 'part_zonage' => 100.0, 'part_commune' => 0.37,
+            'zonage_id' => '230099999', 'insee' => '27375',
         ]);
 
         $this->get('/znieff/230099999/fiche.pdf')->assertNotFound();

@@ -1,6 +1,10 @@
 <script setup>
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+// route() dans un <script setup> : import explicite depuis le package Ziggy
+// (ZiggyVue n'injecte route() que dans les templates) + config passée depuis
+// la prop partagée « ziggy » — sinon « route is not defined ».
+import { route as ziggyRoute } from '../../../../vendor/tightenco/ziggy';
 import Layout from '../../Components/Layout.vue';
 
 /**
@@ -27,7 +31,7 @@ const form = useForm({
 });
 
 const envoyer = () => {
-    form.post(route('contact.store'), {
+    form.post(ziggyRoute('contact.store', undefined, false, page.props.ziggy), {
         preserveScroll: true,
     });
 };

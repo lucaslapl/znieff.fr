@@ -1,7 +1,10 @@
+<p align="center">
+  <img src="public/logo.svg" width="96" alt="Logo du Portail ZNIEFF" />
+</p>
+
 # Portail ZNIEFF
 
-Site public : **<https://znieff.fr>** (MVP complet — itérations a à e).
-Même équipe que [l'Observatoire des ABC](https://github.com/lucaslapl/Observatoire-des-ABC) :
+Site public : **<https://znieff.fr>**. Même équipe que [l'Observatoire des ABC](https://github.com/lucaslapl/Observatoire-des-ABC) :
 faits bruts sourcés, jamais d'indicateur composite, sources créditées.
 
 ## Présentation
@@ -17,7 +20,7 @@ Docker import uniquement) : les intersections et surfaces sont précalculées
 lors de l'import annuel, puis exportées en SQL portable (MySQL mutualisé) et
 GeoJSON statiques. La production ne fait jamais de calcul spatial à la volée.
 
-## Fonctionnalités (MVP)
+## Fonctionnalités
 
 - Fiches communes (code INSEE, population INSEE, superficie, codes postaux,
   zonages avec pourcentages du territoire couverts, communes voisines à 15 km,
@@ -25,23 +28,30 @@ GeoJSON statiques. La production ne fait jamais de calcul spatial à la volée.
 - Fiches zonages : ZNIEFF (date de création/modification géométrique INPN,
   superficie calculée en Lambert-93, réf. SU_ZN), Natura 2000 (SIC/ZPS),
   aires protégées (APPB, RNR, RNN…) — avec table de croisement par commune
-  et lien vers la fiche INPN. Espèces et habitats **jamais rediffusés**.
+  et lien vers la fiche INPN. Espèces et habitats rediffusés tels quels sous
+  les conditions INPN (crédit INPN · MNHN et version de la base sur chaque
+  page) ; **les espèces confidentielles ne sont jamais affichées ni
+  comptées**.
 - Carte Leaflet : fonds OSM ou Plan IGN v2 (WMTS libres Géoplateforme,
   **sans clé**), surcouches GeoJSON précalculées, cadrages
   `/carte/znieff/{id}` et `/carte/commune/{slug}` (popups cliquables).
-- Listes paginées (communes, ZNIEFF, Natura 2000, aires protégées) avec
-  filtres simples (département, type, recherche nom/identifiant/code
+- Listes paginées (communes, ZNIEFF, Natura 2000, aires protégées, espèces,
+  habitats) avec filtres simples (département, type, recherche nom/identifiant/code
   postal), pagination serveur 25/page ; recherche transverse
   (`/recherche`) : un terme exact mène à la fiche (« Louviers », « 8526 »,
   « Eure »).
 - Exports CSV et GeoJSON des listes filtrées (conditions INPN, jamais
   LO 2.0) : CSV complet de France en flux, GeoJSON par périmètre.
+- API publique v1 en lecture seule (`/api/v1/*`, throttle 60/min/IP, cache
+  ETag/304, CORS ouvert), documentée sur `/api`.
 - Page « Données & méthodologie » : sources, versions des référentiels
   datées, ce que le portail ne fait pas, réutilisation, technique.
 - SEO : sitemap exhaustif (`/sitemap.xml` — index + lots de 10 000 URLs
   par famille, toutes les fiches), `robots.txt` servi par le portail,
   canonical par page, rendu serveur Inertia (SSR) des `<title>`,
   descriptions et contenu.
+- Pages d'erreur personnalisées (403, 404, 419, 429, 500) avec messages
+  contextuels selon l'URL.
 - Audience anonyme révocable, aucun traceur publicitaire.
 
 ## Sources de données
@@ -56,7 +66,7 @@ GeoJSON statiques. La production ne fait jamais de calcul spatial à la volée.
   Lambert-93** (EPSG:2154) ; l'écart constaté avec les superficies INSEE
   est affiché « ≈ ± 1 % » sur le site.
 
-## Démarrage (docker Compose)
+## Développement local (Docker Compose)
 
 ```bash
 git clone https://github.com/lucaslapl/znieff.fr && cd znieff.fr
@@ -75,7 +85,7 @@ docker compose exec app php artisan portail:check
 docker compose exec app php artisan portail:export-sql
 ```
 
-Commandes idempotes et journalisées ; import complet France :
+Commandes idempotentes et journalisées ; import complet France :
 sans `--dept`. Détails : `AGENTS.md`.
 
 ## Tests et qualité
@@ -84,17 +94,9 @@ sans `--dept`. Détails : `AGENTS.md`.
 - Laravel Pint, PHPStan niveau 5 (Larastan).
 - CI GitHub Actions (PHP 8.3 + Node 24) : `.github/workflows/ci.yml`.
 
-## Déploiement (PulseHéberg / Plesk)
-
-1. `composer install --no-dev`, `npm ci && npm run build`.
-2. Importer `storage/app/portail/deploy/portail-deploy-mysql.sql` (généré en
-   local par `portail:export-sql`, booléens 1/0, `utf8mb4`, FK `id_parent`
-   posée en second passage).
-3. Copier `public/geo/` (surcouches précalculées) tel quel.
-4. `.env` : `APP_URL=https://znieff.fr`, `APP_ENV=production`.
-
 ## Licence
 
 Code : **AGPL-3.0** (`LICENSE`). Données : conditions INPN/MNHN, INSEE, IGN —
-attribution MNHN sur chaque page. Ce projet ne rediffuse ni les espèces ni
-les habitats des ZNIEFF : renvoi systématique vers les fiches INPN.
+attribution MNHN sur chaque page. Les espèces confidentielles (flag SINP)
+ne sont jamais rediffusées ; les autres données naturalistes sont servies
+telles quelles sous les conditions de réutilisation de l'INPN.

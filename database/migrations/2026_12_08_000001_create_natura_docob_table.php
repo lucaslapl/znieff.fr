@@ -11,14 +11,14 @@ return new class extends Migration
      * site, nommé {code}.pdf (ex. FR2300128.pdf), copié depuis les fichiers
      * de l'Observatoire des ABC. Les fichiers eux-mêmes sont stockés HORS
      * de public/ (storage/app/portail/docob/natura/) et servis UNIQUEMENT
-     * via la route filtrée /natura/{code}/docob.pdf : un DOCOB de site à
-     * espèces sensibles ne doit jamais être accessible directement (URL
-     * devinable) — les DOCOB peuvent contenir des localisations précises.
+     * via la route /natura/{code}/docob.pdf (jamais d'URL statique).
      *
-     * RÈGLE ABSOLUE : la route vérifie côté requête (App\Support\Especes::
-     * siteNaturaSensible, référentiel SINP v18 national + départements du
-     * site) qu'aucun taxon sensible n'est cité pour le site avant de
-     * servir le PDF — sinon 404, comme si le DOCOB n'existait pas.
+     * DÉCISION ÉDITORIALE (déc. 2026) : les DOCOB sont des documents
+     * administratifs publics déjà diffusés par l'INPN — ils sont servis
+     * dès que le fichier existe localement, sans volet sensibilité (même
+     * posture que l'Observatoire des ABC) ; retrait au cas par cas sur
+     * demande. Seules les données de présence d'espèces sensibles restent
+     * filtrées côté requête (App\Support\Especes).
      */
     public function up(): void
     {

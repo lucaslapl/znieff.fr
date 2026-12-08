@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AireProtegee;
 use App\Support\Chapeaux;
 use App\Support\Croisements;
+use App\Support\Especes;
 use App\Support\Exports;
 use App\Support\Recherche;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -88,6 +89,10 @@ class AireProtegeeController extends Controller
         $zonages = Croisements::zonagesAirePagine($aire->id, $pageZonages, self::PAR_PAGE);
         $pageHabitats = max(1, (int) $request->query('page_habitats', '1'));
         $habitats = Croisements::habitatsAirePagine($aire->id, $pageHabitats, self::PAR_PAGE);
+        $pageNatura = max(1, (int) $request->query('page_natura', '1'));
+        $natura = Croisements::naturaAirePagine($aire->id, $pageNatura, self::PAR_PAGE);
+        // Visibilité du DOCOB de chaque site de la page (présent/sensible).
+        $docobVis = Especes::docobSitesNatura(array_column($natura['items'], 'code'));
 
         $chapeauArgs = [
             'id' => $aire->id,
@@ -153,6 +158,23 @@ class AireProtegeeController extends Controller
             ], $habitats['items']),
             'nbHabitats' => $habitats['total'],
             'paginationHabitats' => $this->paginationFiche('ap.show', ['id' => $aire->id], $habitats['page'], self::PAR_PAGE, $habitats['total'], 'page_habitats'),
+            'naturaSites' => array_map(function (array $s) use ($docobVis) {
+                return [
+                    'code' => $s['code'],
+                    'type' => $s['type'],
+                    'nom' => $s['nom'],
+                    'superficie_ha' => $s['superficie_ha'] !== null ? Chapeaux::ha($s['superficie_ha']) : null,
+                    'surface_ha' => Chapeaux::ha($s['surface_ha']),
+                    'part_ap' => Chapeaux::pct($s['part_ap']),
+                    'part_zonage' => Chapeaux::pct($s['part_zonage']),
+                    'docob' => [
+                        'present' => $docobVis[$s['code']] ?? false,
+                        'url' => route('natura.docob', $s['code']),
+                    ],
+                ];
+            }, $natura['items']),
+            'nbNatura' => $natura['total'],
+            'paginationNatura' => $this->paginationFiche('ap.show', ['id' => $aire->id], $natura['page'], self::PAR_PAGE, $natura['total'], 'page_natura'),
         ]);
     }
 

@@ -18,6 +18,9 @@ const props = defineProps({
     habitats: { type: Array, required: true }, // habitats FSD des sites Natura 2000 recoupant l'aire, paginés serveur
     nbHabitats: { type: Number, required: true },
     paginationHabitats: { type: Object, required: true },
+    naturaSites: { type: Array, required: true }, // sites Natura 2000 recoupant l'aire, paginés serveur, avec visibilité DOCOB
+    nbNatura: { type: Number, required: true },
+    paginationNatura: { type: Object, required: true }, // ?page_natura=
 });
 </script>
 
@@ -119,6 +122,36 @@ const props = defineProps({
                 </tbody>
             </table>
             <ListePager :pagination="paginationHabitats" :only="['habitats', 'paginationHabitats']" />
+        </div>
+        <p v-else class="hint">Aucun site Natura 2000 ne recoupe cette aire protégée.</p>
+
+        <h3>Sites Natura 2000 recoupant l'aire ({{ nbNatura }})</h3>
+        <div v-if="naturaSites.length > 0" class="plate">
+            <table>
+                <thead>
+                    <tr><th>Site</th><th>Type</th><th>Superficie</th><th>Surface concernée</th><th>Part de l'aire</th><th>Part du site</th><th>DOCOB</th></tr>
+                </thead>
+                <tbody>
+                    <tr v-for="s in naturaSites" :key="s.code">
+                        <td><Link :href="route('natura.show', s.code)">{{ s.nom }}</Link> <small>({{ s.code }})</small></td>
+                        <td>{{ s.type === 'ZPS' ? 'ZPS' : 'SIC (ZSC)' }}</td>
+                        <td>{{ s.superficie_ha ?? '—' }}</td>
+                        <td>{{ s.surface_ha }}</td>
+                        <td>{{ s.part_ap }}</td>
+                        <td>{{ s.part_zonage }}</td>
+                        <td>
+                            <a v-if="s.docob.present" :href="s.docob.url" target="_blank" rel="noopener">Télécharger ↗</a>
+                            <span v-else class="hint">—</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <ListePager :pagination="paginationNatura" :only="['naturaSites', 'nbNatura', 'paginationNatura']" />
+            <p class="hint">
+                Surfaces d'intersection précalculées (géométrie INPN × sites Natura 2000,
+                Lambert-93), écart de mesure ≈ ± 1 %. Les DOCOB sont des documents publics
+                INPN, servis lorsqu'ils sont disponibles localement.
+            </p>
         </div>
         <p v-else class="hint">Aucun site Natura 2000 ne recoupe cette aire protégée.</p>
 

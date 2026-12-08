@@ -28,6 +28,7 @@ const libelles = {
     bdc: 'Statuts de conservation (BDC)',
     inpg: 'Patrimoine géologique (INPG)',
     pdf: 'Fiches ZNIEFF (PDF)',
+    docob: 'DOCOB des sites Natura 2000 (PDF)',
     habref: 'Référentiel des habitats HABREF',
     organismes: 'Organismes adhérents au SINP',
 };
@@ -42,6 +43,7 @@ const producteurs = {
     bdc: 'MNHN',
     inpg: 'MNHN',
     pdf: 'INPN',
+    docob: 'INPN · MNHN',
     habref: 'MNHN',
     organismes: 'INPN',
 };
@@ -124,6 +126,13 @@ const sources = computed(() => Object.entries(versions.value).map(([cle, v]) => 
                 avec attribution MNHN et version de la base affichées sur chaque fiche et chaque export —
                 jamais sous Licence Ouverte 2.0 pour ces données. Les exports CSV et GeoJSON du portail
                 suivent ces mêmes conditions.
+            </p>
+            <p>
+                Les documents INPN servis en local — fiches PDF des ZNIEFF et DOCOB des sites
+                Natura 2000 — le sont hors de <code>public/</code> via des routes dédiées.
+                Les DOCOB, documents publics, sont servis dès qu'ils sont disponibles localement ;
+                les fiches PDF des zones à espèces sensibles ne sont pas diffusées (demande au
+                SINP régional / DREAL).
             </p>
         </div>
 

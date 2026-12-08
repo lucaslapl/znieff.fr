@@ -77,9 +77,12 @@ puis exportées en SQL portable + GeoJSON statiques.
 - DOCOB Natura 2000 (INPN/MNHN, fichiers repris de l'Observatoire des ABC) : importés
   par `portail:import-inpn --source=docob` (table `natura_docob` + copie dans
   `storage/app/portail/docob/natura/`, HORS `public/`), servis UNIQUEMENT via la route
-  filtrée `/natura/{code}/docob.pdf` — site à espèces sensibles (SINP v18) → 404, comme
-  les fiches PDF ZNIEFF (`/znieff/{id}/fiche.pdf`). Même règle : jamais d'URL statique
-  devinable pour un document pouvant contenir des localisations sensibles.
+  `/natura/{code}/docob.pdf` (jamais d'URL statique). Décision éditoriale (déc. 2026) :
+  les DOCOB sont des documents publics déjà diffusés par l'INPN — servis dès que le
+  fichier existe localement, sans volet sensibilité (posture identique à l'Observatoire
+  des ABC), retrait au cas par cas sur demande. Seules les données de présence d'espèces
+  sensibles restent filtrées (règle SINP absolue). Les fiches PDF ZNIEFF sensibles
+  (`/znieff/{id}/fiche.pdf`) restent 404 côté requête.
 - `app/Services/SqlPortableService.php` — dump SQL portable (pilote `mysql` :
   `SET NAMES utf8mb4`, booléens 1/0, `FOREIGN_KEY_CHECKS`, ordre inverse des
   FK pour les `DELETE`, `zonages.id_parent` posée en second passage `UPDATE`).

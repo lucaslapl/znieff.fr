@@ -237,7 +237,7 @@ final class Chapeaux
             $fait .= ', dont '.$principale['nom'].' couverte à '.self::pct($principale['part_commune']).' de son territoire';
         }
         $faits[] = $fait.'.';
-        $faits[] = 'Enjeux et habitats : consultez la fiche INPN, jamais rediffusés ici.';
+        $faits[] = 'Les habitats d\'intérêt communautaire, sites Natura 2000 et zonages ZNIEFF recoupant l\'aire sont recensés ci-dessous (croisements précalculés à l\'import) ; les enjeux propres à l\'aire figurent sur la fiche INPN.';
 
         return $faits;
     }

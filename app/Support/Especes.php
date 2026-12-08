@@ -883,50 +883,37 @@ final class Especes
     }
 
     /**
-     * Le site Natura 2000 contient-il au moins un taxon du référentiel de
-     * sensibilité SINP v18 (pré-liste nationale cd_dept null + départements
-     * du site) ? Sert à la route /natura/{code}/docob.pdf : un site
-     * « sensible » ne reçoit jamais son DOCOB (les DOCOB peuvent contenir
-     * des localisations précises d'espèces sensibles) — la fiche affiche
-     * alors une mention renvoyant au SINP (DREAL). Filtre posé CÔTÉ REQUÊTE.
-     */
-    public static function siteNaturaSensible(string $siteCode): bool
-    {
-        $depts = self::deptsNaturaSite($siteCode);
-
-        return DB::table('natura_especes as n')
-            ->where('n.site_code', $siteCode)
-            ->whereExists(function ($q) use ($depts) {
-                $q->select(DB::raw(1))
-                    ->from('sensibilite_especes as s')
-                    ->whereColumn('s.cd_ref', 'n.cd_ref')
-                    ->where(function ($w) use ($depts) {
-                        $w->whereNull('s.cd_dept'); // pré-liste nationale
-                        if ($depts !== null) {
-                            $w->orWhereIn('s.cd_dept', $depts);
-                        }
-                    });
-            })
-            ->exists();
-    }
-
-    /**
-     * Départements des communes traversées par un site Natura 2000 (pivot
-     * précalculé natura_communes → communes). Site sans commune connue :
-     * null (filtre conservateur, toute sensibilité s'applique).
+     * DOCOB disponibles pour une liste de sites Natura 2000 (fiche AP :
+     * section « sites recoupant l'aire »). Pour chaque code : true si une
+     * ligne natura_docob existe ET le fichier est présent sur le disque.
      *
-     * @return array<int, string>|null
+     * DÉCISION ÉDITORIALE (déc. 2026) : les DOCOB sont des documents
+     * administratifs publics, déjà diffusés par l'INPN — ils sont servis
+     * dès que le fichier existe localement, SANS volet sensibilité (même
+     * posture que l'Observatoire des ABC) ; retrait au cas par cas sur
+     * demande. Seules les données de présence d'espèces sensibles restent
+     * filtrées (règle SINP, voir znieffVisibles/requeteVisibles).
+     *
+     * @param  array<int, string>  $codes
+     * @return array<string, bool>
      */
-    private static function deptsNaturaSite(string $siteCode): ?array
+    public static function docobSitesNatura(array $codes): array
     {
-        $depts = DB::table('natura_communes as p')
-            ->join('communes as c', 'c.insee', '=', 'p.insee')
-            ->where('p.site_code', $siteCode)
-            ->distinct()
-            ->pluck('c.dept')
-            ->all();
+        $codes = array_values(array_unique(array_map(fn ($c) => strtoupper((string) $c), $codes)));
+        if ($codes === []) {
+            return [];
+        }
 
-        return $depts === [] ? null : $depts;
+        $stockage = rtrim((string) config('portail.stockage_docob'), '/');
+        $present = [];
+        foreach (DB::table('natura_docob')->whereIn('site_code', $codes)->pluck('site_code') as $code) {
+            $code = strtoupper((string) $code);
+            if (is_file($stockage.'/'.$code.'.pdf')) {
+                $present[$code] = true;
+            }
+        }
+
+        return $present + array_fill_keys($codes, false);
     }
 
     /**

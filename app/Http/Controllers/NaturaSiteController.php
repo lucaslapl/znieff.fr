@@ -102,9 +102,9 @@ class NaturaSiteController extends Controller
 
         // DOCOB (INPN/MNHN) : présent si importé (table natura_docob) ET
         // fichier bien présent sur le disque — sinon le lien affiché serait
-        // un 404 (répertoire de stockage non déployé). Un site à espèces
-        // sensibles (filtre absolu côté requête, App\Support\Especes) ne
-        // reçoit JAMAIS son DOCOB — la vue affiche alors la mention SINP.
+        // un 404 (répertoire de stockage non déployé). Les DOCOB sont des
+        // documents publics INPN : servis sans volet sensibilité (décision
+        // éditoriale, cf. App\Support\Especes::docobSitesNatura).
         $cheminDocob = rtrim((string) config('portail.stockage_docob'), '/').'/'.$site->code.'.pdf';
         $docobPresent = DB::table('natura_docob')->where('site_code', $site->code)->exists() && is_file($cheminDocob);
 
@@ -142,26 +142,20 @@ class NaturaSiteController extends Controller
             'paginationEspeces' => $this->paginationFiche('natura.show', ['code' => $site->code], $especes['page'], self::PAR_PAGE, $especes['total'], 'page_especes'),
             'docob' => [
                 'present' => $docobPresent,
-                'sensible' => $docobPresent ? Especes::siteNaturaSensible($site->code) : false,
                 'url' => route('natura.docob', $site->code),
-                'url_sinp' => (string) config('portail.urls.sinp'),
             ],
         ]);
     }
 
     /**
-     * Sert le DOCOB d'un site Natura 2000 (stocké HORS public/). Un site
-     * à espèces sensibles (référentiel SINP v18, filtre posé côté requête
-     * App\Support\Especes::siteNaturaSensible) ou sans DOCOB importé renvoie
-     * 404 — comme si le fichier n'existait pas — car les DOCOB peuvent
-     * contenir des localisations précises d'espèces sensibles.
+     * Sert le DOCOB d'un site Natura 2000 (stocké HORS public/). Document
+     * public INPN : servi dès que la ligne natura_docob existe et que le
+     * fichier est sur le disque (retrait au cas par cas sur demande) ;
+     * sinon 404, comme si le fichier n'existait pas.
      */
     public function docob(string $code): BinaryFileResponse
     {
         $site = NaturaSite::query()->findOrFail(strtoupper($code));
-        if (Especes::siteNaturaSensible($site->code)) {
-            abort(404);
-        }
         if (! DB::table('natura_docob')->where('site_code', $site->code)->exists()) {
             abort(404);
         }

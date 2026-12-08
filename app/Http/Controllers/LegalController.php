@@ -9,9 +9,11 @@ use Inertia\Response;
 /**
  * Pages légales (mentions légales, politique de confidentialité) —
  * sur le modèle de l'Observatoire des ABC, adapté à un portail en
- * lecture seule : pas de compte, pas de formulaire de contact, pas de
- * contribution. Seule la mesure d'audience anonyme (Matomo autohébergé)
- * est décrite côté données personnelles.
+ * lecture seule : pas de compte, pas de contribution. Seul le
+ * formulaire de contact (/contact) échange des données personnelles,
+ * sur consentement explicite et sans conservation en base. La mesure
+ * d'audience anonyme (Matomo autohébergé) est décrite côté données
+ * personnelles.
  */
 class LegalController extends Controller
 {

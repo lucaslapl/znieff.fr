@@ -5,7 +5,9 @@ import Layout from '../../Components/Layout.vue';
 /**
  * Politique de confidentialité — sur le modèle de l'Observatoire des
  * ABC, adapté à un portail en lecture seule : aucune donnée personnelle
- * collectée à la consultation (pas de compte, pas de formulaire).
+ * collectée à la consultation (pas de compte). Seul le formulaire de
+ * contact échange des données, sur consentement explicite, sans rien
+ * conserver en base.
  */
 const props = defineProps({
     meta: { type: Object, required: true },
@@ -22,9 +24,20 @@ const props = defineProps({
             <p>
                 Le Portail ZNIEFF est un site en lecture seule : la consultation des fiches,
                 des listes et de la carte ne nécessite <strong>aucune donnée personnelle</strong>.
-                Il n'y a ni compte membre, ni formulaire de contact, ni espace de contribution :
-                rien n'est demandé, rien n'est enregistré à votre sujet.
+                Il n'y a ni compte membre, ni espace de contribution : rien n'est demandé,
+                rien n'est enregistré à votre sujet lors de la navigation.
             </p>
+            <p>
+                Seul le <strong><Link :href="route('contact.index')">formulaire de contact</Link></strong>
+                implique un échange de données personnelles :
+            </p>
+            <ul style="margin-left:1.2rem">
+                <li><strong>Quelles données :</strong> votre nom, votre adresse e-mail, l'objet et le contenu de votre message ;</li>
+                <li><strong>Pourquoi (finalité) :</strong> transmettre votre message à l'éditeur du site par courriel et vous permettre d'obtenir une réponse ;</li>
+                <li><strong>Base légale :</strong> votre <strong>consentement explicite</strong> (case cochée obligatoire avant l'envoi) — art. 6.1.a du RGPD ;</li>
+                <li><strong>Conservation :</strong> <strong>aucune</strong> — le site ne stocke rien en base ; le message transite uniquement par courriel et est conservé dans la boîte de réception de l'éditeur le temps de son traitement ;</li>
+                <li><strong>Destinataires :</strong> l'éditeur du site uniquement (aucun tiers, aucun transfert hors UE).</li>
+            </ul>
         </div>
 
         <h2>Cookies &amp; mesure d'audience</h2>
@@ -60,7 +73,8 @@ const props = defineProps({
         <h2>Conservation des données</h2>
         <div class="plate">
             <p>
-                Aucune donnée personnelle n'étant collectée, aucune conservation de donnée personnelle
+                Hors formulaire de contact (voir ci-dessus : aucune conservation par le site), aucune
+                donnée personnelle n'est collectée, donc aucune conservation de donnée personnelle
                 n'a lieu. Les statistiques de fréquentation agrégées et anonymes (Matomo autohébergé)
                 sont conservées sur le serveur du site uniquement.
             </p>
@@ -70,8 +84,9 @@ const props = defineProps({
         <div class="plate">
             <p>
                 Vous disposez d'un droit d'accès, de rectification, de suppression et d'opposition
-                concernant les données vous concernant. Pour l'exercer, écrivez à l'éditeur via la page
-                <a href="https://lucaslaplanche.fr" target="_blank" rel="noopener">lucaslaplanche.fr</a>.
+                concernant les données vous concernant. Pour l'exercer, utilisez le
+                <Link :href="route('contact.index')">formulaire de contact</Link> en précisant
+                « Exercer mes droits RGPD » en objet.
                 Vous pouvez également introduire une réclamation auprès de la
                 CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener">cnil.fr</a>).
             </p>

@@ -58,6 +58,13 @@ return [
         // route filtrée /znieff/{id}/fiche.pdf (jamais d'URL statique).
         'pdf_dossier' => env('PORTAIL_PDF_ZNIEFF_DIR', base_path('data/inpn-data/PDF ZNIEFF')),
 
+        // DOCOB des sites Natura 2000 (INPN/MNHN, récupérés via l'Observatoire
+        // des ABC car l'INPN ne les remet pas en ligne) : un PDF par site
+        // nommé {code}.pdf (ex. FR2300128.pdf). Les PDF copiés en local le
+        // sont dans portail.stockage_docob (HORS public/) et servis
+        // uniquement via la route filtrée /natura/{code}/docob.pdf.
+        'docob_dossier' => env('PORTAIL_DOCOB_DIR', base_path('data/docob')),
+
         // HABREF v7.0 (MNHN) : référentiel national des habitats — HABREF_70.csv
         // (toutes typologies), HABREF_CORRESP_HAB_70.csv (correspondances),
         // HABREF_CORRESP_TAXON_70.csv (espèces caractéristiques), HABREF_TERR_70.csv
@@ -84,6 +91,7 @@ return [
             'bdc' => 'base de connaissance des statuts BDC (INPN) — v18, juillet 2025',
             'inpg' => 'inventaire national du patrimoine géologique INPG (INPN/MNHN) — juillet 2025',
             'pdf' => 'fiches PDF des ZNIEFF (INPN/MNHN) — diffusion INPN',
+            'docob' => 'DOCOB des sites Natura 2000 (INPN/MNHN) — diffusion INPN',
             'habref' => 'référentiel national des habitats HABREF (MNHN) — v7.0, août 2025',
             'organismes' => 'référentiel des organismes adhérents au SINP (INPN) — septembre 2024',
         ],
@@ -261,6 +269,24 @@ return [
     ],
 
     /*
+    |----------------------------------------------------------------------
+    | Formulaire de contact (RGPD)
+    |----------------------------------------------------------------------
+    | Les messages reçus via /contact partent sur la boîte de l'éditeur.
+    | Aucune donnée du formulaire n'est stockée en base : le message est
+    | uniquement transmis par courriel (voir la politique de
+    | confidentialité). En local, MAIL_MAILER=log écrit les courriels
+    | dans les logs ; en production, renseigner un vrai SMTP.
+    */
+    'contact' => [
+        'email' => env('CONTACT_EMAIL', 'contact@lucaslaplanche.fr'),
+        'objet_prefixe' => 'Contact Portail ZNIEFF',
+        'message_max' => 5000,
+        // Limite anti-spam de la route POST (throttle:5,1 = 5 envois/min/IP).
+        'throttle' => '5,1',
+    ],
+
+    /*
     | Répertoires d'export (SQL portable de déploiement, jamais dans git).
     */
     'export_dir' => storage_path('app/portail/deploy'),
@@ -274,4 +300,13 @@ return [
     | accessible par une URL statique devinable.
     */
     'stockage_pdf' => storage_path('app/portail/pdf/znieff'),
+
+    /*
+    | Stockage local des DOCOB Natura 2000 (INPN/MNHN) : HORS public/, servis
+    | uniquement via la route filtrée /natura/{code}/docob.pdf
+    | (NaturaSiteController@docob) qui bloque les sites à espèces sensibles
+    | côté requête — un DOCOB sensible ne doit pas être accessible par une
+    | URL statique devinable.
+    */
+    'stockage_docob' => storage_path('app/portail/docob/natura'),
 ];

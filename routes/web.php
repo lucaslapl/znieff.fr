@@ -3,6 +3,7 @@
 use App\Http\Controllers\AireProtegeeController;
 use App\Http\Controllers\CarteController;
 use App\Http\Controllers\CommuneController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DonneesController;
 use App\Http\Controllers\EspeceController;
 use App\Http\Controllers\GeologieController;
@@ -86,6 +87,14 @@ Route::get('/donnees', [DonneesController::class, 'index'])->name('donnees.index
 Route::get('/mentions-legales', [LegalController::class, 'mentionsLegales'])->name('legal.mentions');
 Route::get('/confidentialite', [LegalController::class, 'confidentialite'])->name('legal.confidentialite');
 
+// Formulaire de contact public : le message part par courriel à
+// l'éditeur (aucune donnée conservée en base, consentement RGPD
+// requis). Le POST est throttlé (anti-spam, cf. portail.contact).
+Route::get('/contact', [ContactController::class, 'index'])->name('contact.index');
+Route::post('/contact', [ContactController::class, 'store'])
+    ->middleware('throttle:'.config('portail.contact.throttle', '5,1'))
+    ->name('contact.store');
+
 /*
 |--------------------------------------------------------------------------
 | SEO (itération e) — sitemap exhaustif (toutes les fiches), robots
@@ -135,6 +144,12 @@ Route::get('/znieff/{id}/fiche.pdf', [ZonageController::class, 'pdf'])
 Route::get('/natura/{code}', [NaturaSiteController::class, 'show'])
     ->where('code', '[Ff][Rr][0-9a-zA-Z]{6,10}')
     ->name('natura.show');
+
+// DOCOB du site Natura 2000 : servi UNIQUEMENT via cette route filtrée
+// (jamais d'URL statique) — un site à espèces sensibles renvoie 404.
+Route::get('/natura/{code}/docob.pdf', [NaturaSiteController::class, 'docob'])
+    ->where('code', '[Ff][Rr][0-9a-zA-Z]{6,10}')
+    ->name('natura.docob');
 
 // -- Aire protégée : /ap/{id}.
 Route::get('/ap/{id}', [AireProtegeeController::class, 'show'])

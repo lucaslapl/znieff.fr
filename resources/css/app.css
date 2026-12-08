@@ -140,6 +140,30 @@ tr.group td { background: var(--vert-clair); font-weight: 700; color: var(--vert
 .btn:hover { background: var(--vert-fonce); text-decoration: none; }
 .btn.ghost { background: transparent; color: var(--vert) !important; border: 1px solid var(--vert); }
 
+/* ---------- Formulaire de contact ---------- */
+.form-contact { max-width: 640px; }
+.form-contact .champ { margin-bottom: 1rem; }
+.form-contact label { display: block; font-weight: 600; font-size: 0.9rem; color: var(--vert-fonce); margin-bottom: 0.3rem; }
+.form-contact label small { font-weight: 400; color: var(--gris); }
+.form-contact input[type="text"],
+.form-contact input[type="email"],
+.form-contact textarea {
+    width: 100%;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    background: var(--vert-tres-clair);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.95rem;
+    font-family: inherit;
+    color: var(--encre);
+}
+.form-contact input:focus, .form-contact textarea:focus { outline: 2px solid var(--vert); outline-offset: 1px; border-color: var(--vert); }
+.form-contact .erreur { color: #a33b2e; font-size: 0.82rem; margin-top: 0.3rem; }
+.form-contact .consentement label { display: flex; gap: 0.6rem; font-weight: 400; font-size: 0.88rem; color: var(--encre); }
+.form-contact .consentement input { margin-top: 0.25rem; accent-color: var(--vert); }
+.form-contact .honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.confirmation { border-color: var(--vert); background: var(--vert-clair); }
+
 .attribution {
     margin-top: 2rem;
     font-size: 0.78rem;

@@ -47,6 +47,11 @@ class HandleInertiaRequests extends Middleware
             'ziggy' => function () use ($request): array {
                 return array_merge((new Ziggy)->toArray(), ['location' => $request->url()]);
             },
+            // Messages flash (ex. confirmation d'envoi du formulaire de
+            // contact) — consommés à l'affichage, jamais persistés.
+            'flash' => [
+                'contact' => $request->session()->get('flash.contact'),
+            ],
         ];
     }
 

@@ -427,9 +427,11 @@ final class Especes
             })
             ->select('n.cd_ref');
 
-        $cdRefs = self::requeteVisibles()
-            ->whereIn('t.cd_ref', $parNom->union($parZnieff)->union($parNatura))
-            ->orderBy('t.nom_valide')
+        $query = self::requeteVisibles()
+            ->whereIn('t.cd_ref', $parNom->union($parZnieff)->union($parNatura));
+        self::ordreCommencePar($query, 't.nom_valide', $q);
+
+        $cdRefs = $query->orderBy('t.nom_valide')
             ->limit($limite)
             ->pluck('t.cd_ref')
             ->map(fn ($cd) => (int) $cd)
@@ -463,7 +465,7 @@ final class Especes
         $terme = '%'.$q.'%';
         $termeMin = '%'.mb_strtolower($q).'%';
 
-        $rows = DB::table('taxons_ref as t')
+        $query = DB::table('taxons_ref as t')
             ->whereExists(function ($q2) {
                 $q2->select(DB::raw(1))
                     ->from('sensibilite_especes as s')
@@ -503,8 +505,10 @@ final class Especes
                             self::likeInsensible($w2, 'e.nom_vernaculaire', $terme, $termeMin);
                         });
                 });
-            })
-            ->orderBy('t.nom_valide')
+            });
+
+        self::ordreCommencePar($query, 't.nom_valide', $q);
+        $rows = $query->orderBy('t.nom_valide')
             ->limit($limite)
             ->get(['t.cd_ref', 't.nom_valide', 't.groupe1_inpn', 't.groupe2_inpn', 't.url_inpn']);
 
@@ -590,6 +594,9 @@ final class Especes
                         });
                 });
             });
+
+            // « plu » : les taxons dont le nom commence par le terme d'abord.
+            self::ordreCommencePar($query, 't.nom_valide', $q);
         }
 
         $total = (int) (clone $query)->count();
@@ -733,6 +740,22 @@ final class Especes
     }
 
     /**
+     * Tri « commence par le terme d'abord » sur une colonne : à poser
+     * AVANT l'ORDER BY nominal — les noms commençant par le terme passent
+     * devant ceux qui le contiennent seulement au milieu. Mêmes
+     * conventions que likeInsensible (LIKE brut + LOWER côté SQL).
+     * $colonne est un nom de colonne interne, jamais une saisie utilisateur.
+     */
+    private static function ordreCommencePar(Builder $query, string $colonne, string $q): void
+    {
+        $prefixe = preg_replace('/[^a-z0-9]+/u', '%', mb_strtolower($q)).'%';
+        $query->orderByRaw(
+            'CASE WHEN '.$colonne.' LIKE ? OR LOWER('.$colonne.') LIKE ? THEN 0 ELSE 1 END',
+            [$q.'%', $prefixe]
+        );
+    }
+
+    /**
      * Taxons visibles pour une liste de cd_ref, enrichis (nom vernaculaire,
      * groupe, compteurs ZNIEFF déterminantes / sites Natura 2000), triés
      * par nom valide. Noms vernaculaires : ZNIEFF d'abord (hors
@@ -779,9 +802,8 @@ final class Especes
             ->select('cd_ref', DB::raw('count(distinct site_code) as n'))
             ->pluck('n', 'cd_ref');
 
-        return self::requeteVisibles()
+        $items = self::requeteVisibles()
             ->whereIn('t.cd_ref', $cdRefs)
-            ->orderBy('t.nom_valide')
             ->get(['t.cd_ref', 't.nom_valide', 't.groupe1_inpn', 't.groupe2_inpn'])
             ->map(function ($r) use ($verns, $vernsNatura, $nbZonages, $nbSites) {
                 $vern = $verns[$r->cd_ref] ?? $vernsNatura[$r->cd_ref] ?? null;
@@ -799,6 +821,13 @@ final class Especes
                 ];
             })
             ->all();
+
+        // On conserve l'ordre des cd_ref reçus (tri « commence par le
+        // terme d'abord » posé par l'appelant), et non un re-tri alphabétique.
+        $ordre = array_flip($cdRefs);
+        usort($items, fn (array $a, array $b) => ($ordre[$a['cd_ref']] ?? PHP_INT_MAX) <=> ($ordre[$b['cd_ref']] ?? PHP_INT_MAX));
+
+        return $items;
     }
 
     /**

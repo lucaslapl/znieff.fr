@@ -128,4 +128,29 @@ final class Recherche
         $query->orWhere($colonne, 'like', '%'.$q.'%')
             ->orWhereRaw('LOWER('.$colonne.') like ?', [$souple]);
     }
+
+    /**
+     * Tri « commence par le terme d'abord » : à poser AVANT l'ordre
+     * habituel (nom, superficie…) — les résultats dont une colonne
+     * commence par le terme passent devant ceux qui le contiennent
+     * seulement au milieu (« cour » : Courville avant Bécourt, même si
+     * l'alphabétique mettrait Bécourt d'abord). Préfixe insensible à
+     * la casse, mêmes conventions que nomContient. $colonnes : noms de
+     * colonnes internes, jamais de saisie utilisateur.
+     *
+     * @param  array<int, string>  $colonnes
+     */
+    public static function ordreCommencePar(Builder $query, array $colonnes, string $q): void
+    {
+        $prefixe = preg_replace('/[^a-z0-9]+/u', '%', mb_strtolower($q)).'%';
+        $conditions = [];
+        $bindings = [];
+        foreach ($colonnes as $colonne) {
+            $conditions[] = $colonne.' LIKE ?';
+            $bindings[] = $q.'%';
+            $conditions[] = 'LOWER('.$colonne.') LIKE ?';
+            $bindings[] = $prefixe;
+        }
+        $query->orderByRaw('CASE WHEN '.implode(' OR ', $conditions).' THEN 0 ELSE 1 END', $bindings);
+    }
 }

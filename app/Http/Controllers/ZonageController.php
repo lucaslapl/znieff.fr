@@ -264,6 +264,8 @@ class ZonageController extends Controller
                     }
                     $w->orWhere('nom', 'like', '%'.$q.'%');
                 });
+                // les noms commençant par le terme passent avant la superficie
+                Recherche::ordreCommencePar($query, ['nom'], $q);
             })
             ->orderByDesc('superficie_ha');
     }

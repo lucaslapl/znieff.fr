@@ -273,15 +273,17 @@ class RechercheController extends Controller
         // Page de résultats d'abord (LIMIT), compteurs agrégés ENSUITE sur
         // ce petit jeu (whereIn) — jamais une sous-requête scalaire withCount
         // évaluée pour chaque ligne filtrée de la table communes.
-        $rows = Commune::query()
+        $query = Commune::query()
             ->where(function ($w) use ($q, $slug, $insee) {
                 Recherche::nomContient($w, 'nom', $q);
                 $w->orWhere('slug', 'like', '%'.$slug.'%')
                     ->orWhere('insee', 'like', $insee.'%')
                     ->orWhere('codes_postaux', 'like', $insee.'%')
                     ->orWhere('codes_postaux', 'like', '%,'.$insee.'%');
-            })
-            ->orderBy('nom')
+            });
+        // « cour » : les communes commençant par le terme d'abord.
+        Recherche::ordreCommencePar($query, ['nom', 'slug'], $q);
+        $rows = $query->orderBy('nom')
             ->limit($limite)
             ->get(['insee', 'slug', 'nom', 'dept', 'reg_nom', 'population', 'has_abc']);
 
@@ -324,14 +326,15 @@ class RechercheController extends Controller
      */
     private function zonages(string $q, int $limite): array
     {
-        $rows = Zonage::query()
+        $query = Zonage::query()
             ->where(function ($w) use ($q) {
                 if (Recherche::estIdentifiantZnieff($q)) {
                     $w->where('id', $q)->orWhere('num_regional', $q);
                 }
                 Recherche::nomContient($w, 'nom', $q);
-            })
-            ->orderByDesc('superficie_ha')
+            });
+        Recherche::ordreCommencePar($query, ['nom'], $q);
+        $rows = $query->orderByDesc('superficie_ha')
             ->limit($limite)
             ->get(['id', 'famille', 'nom', 'num_regional', 'superficie_ha', 'date_modif_geo']);
 
@@ -365,14 +368,15 @@ class RechercheController extends Controller
      */
     private function natura(string $q, int $limite): array
     {
-        $rows = NaturaSite::query()
+        $query = NaturaSite::query()
             ->where(function ($w) use ($q) {
                 if (Recherche::estCodeInpn($q)) {
                     $w->where('code', strtoupper($q));
                 }
                 Recherche::nomContient($w, 'nom', $q);
-            })
-            ->orderByDesc('superficie_ha')
+            });
+        Recherche::ordreCommencePar($query, ['nom'], $q);
+        $rows = $query->orderByDesc('superficie_ha')
             ->limit($limite)
             ->get(['code', 'type', 'nom', 'superficie_ha', 'date_modif_geo']);
 
@@ -403,14 +407,15 @@ class RechercheController extends Controller
      */
     private function aires(string $q, int $limite): array
     {
-        $rows = AireProtegee::query()
+        $query = AireProtegee::query()
             ->where(function ($w) use ($q) {
                 if (Recherche::estCodeInpn($q)) {
                     $w->where('id', strtoupper($q));
                 }
                 Recherche::nomContient($w, 'nom', $q);
-            })
-            ->orderByDesc('superficie_ha')
+            });
+        Recherche::ordreCommencePar($query, ['nom'], $q);
+        $rows = $query->orderByDesc('superficie_ha')
             ->limit($limite)
             ->get(['id', 'type_code', 'type_nom', 'nom', 'superficie_ha', 'date_modif_geo']);
 

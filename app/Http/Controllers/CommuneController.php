@@ -188,6 +188,8 @@ class CommuneController extends Controller
                         ->orWhere('codes_postaux', 'like', $insee.'%')
                         ->orWhere('codes_postaux', 'like', '%,'.$insee.'%');
                 });
+                // « cour » : les communes commençant par le terme d'abord.
+                Recherche::ordreCommencePar($query, ['nom', 'slug'], $q);
             })
             ->orderBy('nom');
     }

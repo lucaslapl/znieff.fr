@@ -103,6 +103,63 @@ class SuggestionsTest extends TestCase
         $this->assertContains('commune', array_column($sections, 'type'));
     }
 
+    public function test_les_resultats_commencant_par_le_terme_passent_en_premier(): void
+    {
+        // « cour » : Courville commence par le terme, Bécourt le contient
+        // seulement au milieu — l'ordre alphabétique mettrait Bécourt d'abord.
+        DB::table('communes')->insert([
+            [
+                'insee' => '27900', 'slug' => 'becourt', 'nom' => 'Bécourt',
+                'dept' => '27', 'dept_nom' => 'Eure', 'reg_code' => '28', 'reg_nom' => 'Normandie',
+                'population' => 100, 'superficie_ha' => 500, 'superficie_calc_ha' => 500,
+                'lat' => 49.0, 'lng' => 1.0, 'codes_postaux' => '27000', 'has_abc' => false,
+            ],
+            [
+                'insee' => '27901', 'slug' => 'courville', 'nom' => 'Courville',
+                'dept' => '27', 'dept_nom' => 'Eure', 'reg_code' => '28', 'reg_nom' => 'Normandie',
+                'population' => 200, 'superficie_ha' => 600, 'superficie_calc_ha' => 600,
+                'lat' => 49.1, 'lng' => 1.1, 'codes_postaux' => '27001', 'has_abc' => false,
+            ],
+        ]);
+        // ZNIEFF : « Vallée du Cour » (contient, plus grande surface) vs
+        // « Courmesnil » (préfixe, petite surface) — le préfixe gagne.
+        DB::table('zonages')->insert([
+            [
+                'id' => '999000001', 'famille' => 'z2', 'nom' => 'Vallée du Cour', 'num_regional' => null,
+                'id_parent' => null, 'superficie_ha' => 9999, 'superficie_ref_ha' => 9999,
+                'precision_saisie' => '1/25 000', 'date_crea' => '2000-01-01', 'date_modif_geo' => null,
+                'territoire' => 'metrop', 'volet' => 'CONT', 'url_inpn' => null,
+            ],
+            [
+                'id' => '999000002', 'famille' => 'z2', 'nom' => 'Courmesnil', 'num_regional' => null,
+                'id_parent' => null, 'superficie_ha' => 10, 'superficie_ref_ha' => 10,
+                'precision_saisie' => '1/25 000', 'date_crea' => '2000-01-01', 'date_modif_geo' => null,
+                'territoire' => 'metrop', 'volet' => 'CONT', 'url_inpn' => null,
+            ],
+        ]);
+        // Espèce : « Apluvialis » contient « plu » au milieu.
+        DB::table('taxons_ref')->insert([
+            'cd_ref' => 999002, 'nom_valide' => 'Apluvialis autumnalis', 'groupe1_inpn' => 'Oiseaux',
+            'groupe2_inpn' => null, 'habitat_libelle' => null, 'presence_fr' => 'P',
+            'present_om' => false, 'url_inpn' => null,
+        ]);
+
+        // Communes : le préfixe passe devant l'alphabétique.
+        $sections = $this->getJson('/recherche/suggestions?q=cour&types=commune')->assertOk()->json('sections');
+        $this->assertSame('Courville', $sections[0]['label']);
+        $this->assertSame('Bécourt', $sections[1]['label']);
+
+        // ZNIEFF : le préfixe passe devant la superficie.
+        $sections = $this->getJson('/recherche/suggestions?q=cour&types=znieff')->assertOk()->json('sections');
+        $this->assertSame('Courmesnil', $sections[0]['label']);
+        $this->assertSame('Vallée du Cour', $sections[1]['label']);
+
+        // Espèces : le nom commençant par le terme passe devant le milieu.
+        $sections = $this->getJson('/recherche/suggestions?q=plu&types=espece')->assertOk()->json('sections');
+        $this->assertSame('Pluvialis apricaria', $sections[0]['label']);
+        $this->assertSame('Apluvialis autumnalis', $sections[1]['label']);
+    }
+
     public function test_espece_confidentielle_jamais_suggeree(): void
     {
         // 999001 Rhinolophus (flag `confidentielle`) : aucune suggestion,

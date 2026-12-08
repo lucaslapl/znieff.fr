@@ -201,6 +201,8 @@ class AireProtegeeController extends Controller
                     }
                     Recherche::nomContient($w, 'nom', $q);
                 });
+                // les noms commençant par le terme passent avant la superficie
+                Recherche::ordreCommencePar($query, ['nom'], $q);
             })
             ->when($type !== null, fn (EloquentBuilder $query) => $query->where('type_code', $type))
             ->orderByDesc('superficie_ha');

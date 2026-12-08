@@ -194,6 +194,8 @@ class NaturaSiteController extends Controller
                     }
                     $w->orWhere('nom', 'like', '%'.$q.'%');
                 });
+                // les noms commençant par le terme passent avant la superficie
+                Recherche::ordreCommencePar($query, ['nom'], $q);
             })
             ->when($type !== null, function (EloquentBuilder $query) use ($type) {
                 $query->where(function (EloquentBuilder $w) use ($type) {

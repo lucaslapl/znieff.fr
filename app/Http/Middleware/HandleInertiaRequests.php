@@ -51,6 +51,7 @@ class HandleInertiaRequests extends Middleware
             // contact) — consommés à l'affichage, jamais persistés.
             'flash' => [
                 'contact' => $request->session()->get('flash.contact'),
+                'erreur' => $request->session()->get('flash.erreur'),
             ],
         ];
     }

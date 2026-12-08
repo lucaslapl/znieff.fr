@@ -106,6 +106,20 @@ class ContactTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_un_echec_denvoi_ne_produit_pas_une_500(): void
+    {
+        // SMTP injoignable côté serveur : l'exception est loguée et le
+        // visiteur reçoit le formulaire avec un message d'erreur (flash),
+        // jamais une page 500.
+        Mail::shouldReceive('send')->once()->andThrow(new \RuntimeException('SMTP injoignable'));
+
+        $reponse = $this->post('/contact', $this->payloadValide());
+
+        $reponse->assertRedirect(route('contact.index'));
+        $reponse->assertSessionHas('flash.erreur');
+        $reponse->assertSessionMissing('flash.contact');
+    }
+
     public function test_la_route_est_throttlee_contre_le_spam(): void
     {
         Mail::fake();

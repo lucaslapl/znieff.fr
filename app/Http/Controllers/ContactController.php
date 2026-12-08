@@ -6,6 +6,7 @@ use App\Http\Requests\ContactRequest;
 use App\Mail\ContactMessage;
 use App\Support\Chapeaux;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,7 +36,22 @@ class ContactController extends Controller
 
     public function store(ContactRequest $request): RedirectResponse
     {
-        Mail::send(new ContactMessage($request->donneesContact()));
+        // Un échec d'envoi (SMTP injoignable, mauvaise config serveur…)
+        // ne doit jamais produire une 500 pour le visiteur : on logue
+        // l'exception et on renvoie le formulaire avec un message d'erreur.
+        try {
+            Mail::send(new ContactMessage($request->donneesContact()));
+        } catch (\Throwable $e) {
+            Log::error('Formulaire de contact : échec de l\'envoi du courriel.', [
+                'exception' => $e,
+                'email' => $request->donneesContact()['email'],
+                'objet' => $request->donneesContact()['objet'],
+            ]);
+
+            return redirect()
+                ->route('contact.index')
+                ->with('flash.erreur', 'Une erreur est survenue lors de l\'envoi de votre message (problème de serveur de courriel). Merci de réessayer dans quelques minutes.');
+        }
 
         return redirect()
             ->route('contact.index')

@@ -19,6 +19,7 @@ const props = defineProps({
 
 const page = usePage();
 const confirmation = computed(() => page.props.flash?.contact ?? null);
+const erreurEnvoi = computed(() => page.props.flash?.erreur ?? null);
 
 const form = useForm({
     nom: '',
@@ -49,6 +50,10 @@ const envoyer = () => {
 
         <div v-if="confirmation" class="plate confirmation" role="status">
             <p>{{ confirmation }}</p>
+        </div>
+
+        <div v-if="erreurEnvoi" class="plate erreur-envoi" role="alert">
+            <p>{{ erreurEnvoi }}</p>
         </div>
 
         <div class="plate">

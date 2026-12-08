@@ -163,6 +163,7 @@ tr.group td { background: var(--vert-clair); font-weight: 700; color: var(--vert
 .form-contact .consentement input { margin-top: 0.25rem; accent-color: var(--vert); }
 .form-contact .honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .confirmation { border-color: var(--vert); background: var(--vert-clair); }
+.erreur-envoi { border-color: #a33b2e; background: #fbeeec; }
 
 .attribution {
     margin-top: 2rem;

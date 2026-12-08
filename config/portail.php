@@ -309,4 +309,21 @@ return [
     | URL statique devinable.
     */
     'stockage_docob' => storage_path('app/portail/docob/natura'),
+
+    /*
+    |----------------------------------------------------------------------
+    | API publique v1 (routes/api.php, préfixe /api/v1)
+    |----------------------------------------------------------------------
+    | Lecture seule, sans clé ni session, CORS ouvert (config/cors.php) :
+    | mêmes faits bruts que le site, mêmes filtres absolus (espèces
+    | confidentielles jamais servies — filtre posé côté requête dans
+    | App\Support\Especes), attribution INPN/MNHN + versions des
+    | référentiels sur chaque réponse, jamais de mention Licence Ouverte.
+    | Throttle par IP + cache applicatif des réponses GET (ETag/304) pour
+    | protéger l'hébergement mutualisé.
+    */
+    'api' => [
+        'throttle_per_minute' => (int) env('API_THROTTLE_PER_MINUTE', 60),
+        'cache_ttl' => (int) env('API_CACHE_TTL', 3600),
+    ],
 ];

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AireProtegeeController;
+use App\Http\Controllers\ApiController;
 use App\Http\Controllers\CarteController;
 use App\Http\Controllers\CommuneController;
 use App\Http\Controllers\ContactController;
@@ -81,6 +82,12 @@ Route::get('/carte/commune/{slug}', [CarteController::class, 'commune'])
     ->name('carte.commune');
 
 Route::get('/donnees', [DonneesController::class, 'index'])->name('donnees.index');
+
+// Page descriptive « API publique » : présentation, conditions de
+// réutilisation INPN et renvoi vers la doc interactive /api/doc. Le chemin
+// /api/v1/* vit dans routes/api.php (préfixe « api »), /api/doc sert la
+// documentation statique générée par Scribe (public/docs).
+Route::get('/api', [ApiController::class, 'index'])->name('api-publique');
 
 // Pages légales (sur le modèle de l'Observatoire des ABC) : lien en
 // pied de page, pas dans la navigation principale.

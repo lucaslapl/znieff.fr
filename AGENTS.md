@@ -98,6 +98,15 @@ puis exportées en SQL portable + GeoJSON statiques.
   protégées, URLs INPN, seuil « point » (< 1 ha).
 - `resources/js/map/constants.js` — palette/cartes (Plan IGN v2 WMTS libres
   **sans clé**), testés par `tests/js/carte.test.mjs`.
+- API publique v1 (`routes/api.php`, `/api/v1/*`) : lecture seule, throttle
+  60/min/IP + cache ETag/304 (`CacheApiResponse`/`ApiCache`, invalidé par
+  epoch à chaque import), CORS ouvert, enveloppe `data` + `meta` (attribution
+  INPN/MNHN + versions, jamais LO 2.0). Documentation générée par **Scribe**
+  (`knuckleswtf/scribe`, dev) en statique dans `public/docs/`, commitée et
+  servie sur `/api/doc` par `Api\V1\DocController` — la régénérer en local
+  avec `SCRIBE_BASE_URL=https://znieff.fr php artisan scribe:generate`
+  (sinon le serveur documenté pointe vers le local). Lien « API publique v1 »
+  en pied de page ; `Disallow: /api/` dans le robots.
 - `database/migrations/` — 12 migrations. Aucune colonne géométrique (les tables
   d'espèces/habitats `znieff_especes`, `natura_especes`, `natura_habitats` sont
   purement attributaires).

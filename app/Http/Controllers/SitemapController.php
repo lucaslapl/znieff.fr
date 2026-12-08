@@ -141,6 +141,8 @@ class SitemapController extends Controller
             ."Disallow: /*?page=\n"
             ."Disallow: /*?page_especes=\n"
             ."Disallow: /*?groupe=\n"
+            ."Allow: /api/doc\n"
+            ."Disallow: /api/\n"
             .'Sitemap: '.url('/sitemap.xml')."\n";
 
         return response($contenu, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);

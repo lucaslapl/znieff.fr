@@ -1,4 +1,5 @@
 /.phpunit.cache
+/.scribe
 /.phpunit.result.cache
 /.codex
 /.cursor/

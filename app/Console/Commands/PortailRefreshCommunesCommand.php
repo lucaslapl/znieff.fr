@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\CommunesService;
+use App\Support\ApiCache;
 use Illuminate\Console\Command;
 
 /**
@@ -64,6 +65,9 @@ class PortailRefreshCommunesCommand extends Command
         if (! $retour['spatial']) {
             $this->warn('  PostGIS indisponible : mode attributs seuls (relancer dans le conteneur Docker).');
         }
+
+        // Le référentiel communal change : invalide le cache de l'API v1.
+        ApiCache::invalidate();
 
         return self::SUCCESS;
     }

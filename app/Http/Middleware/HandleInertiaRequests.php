@@ -2,9 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\ReferentielImport;
+use App\Support\Referentiels;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
 
@@ -37,8 +36,9 @@ class HandleInertiaRequests extends Middleware
             'site' => [
                 'name' => config('app.name'),
                 // Versions des référentiels, affichées en pied de page
-                // (rafraîchies annuellement — cache 1 heure).
-                'referentiels' => $this->referentiels(),
+                // (rafraîchies annuellement — cache 1 heure, partagé avec
+                // les réponses de l'API v1 via App\Support\Referentiels).
+                'referentiels' => Referentiels::versions(),
             ],
             // Configuration Ziggy partagée : les composants rendus côté
             // serveur (SSR) comme client appellent route() avec cette
@@ -54,36 +54,5 @@ class HandleInertiaRequests extends Middleware
                 'erreur' => $request->session()->get('flash.erreur'),
             ],
         ];
-    }
-
-    /**
-     * Versions datées des référentiels importés (repli : versions
-     * configurées, affichées même sans base peuplée).
-     *
-     * @return array<string, array{version: string, importe_le: ?string, nb_entites: ?int}>
-     */
-    private function referentiels(): array
-    {
-        $configuees = (array) config('portail.inpn.versions');
-
-        return Cache::remember('portail:referentiels', 3600, function () use ($configuees) {
-            try {
-                $lignes = ReferentielImport::query()->get()->keyBy('source');
-            } catch (\Throwable) {
-                $lignes = collect();
-            }
-
-            $versions = [];
-            foreach ($configuees as $source => $libelle) {
-                $ligne = $lignes->get($source);
-                $versions[$source] = [
-                    'version' => (string) ($ligne?->version_source ?: $libelle),
-                    'importe_le' => $ligne?->importe_le?->toDateString(),
-                    'nb_entites' => $ligne?->nb_entites,
-                ];
-            }
-
-            return $versions;
-        });
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\ApiCache;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -117,6 +118,9 @@ class PortailImportSqlCommand extends Command
         }
 
         $this->info(sprintf('%s terminé : %s instructions en %.0f s.', $dryRun ? 'Dry-run' : 'Import', number_format($nb), microtime(true) - $debut));
+
+        // Données publiées rechargées : invalide le cache de l'API v1.
+        ApiCache::invalidate();
 
         return self::SUCCESS;
     }

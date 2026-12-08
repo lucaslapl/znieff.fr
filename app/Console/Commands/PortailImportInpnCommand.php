@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\InpnImportService;
+use App\Support\ApiCache;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -137,6 +138,11 @@ class PortailImportInpnCommand extends Command
             $retour = $inpn->importOrganismes($progression);
             $this->afficher('organismes', $retour, ['organismes']);
         }
+
+        // Les données publiées changent : invalide le cache des réponses
+        // de l'API publique v1 (les anciennes clés expirent seules après
+        // le TTL, l'epoch rend l'invalidation immédiate).
+        ApiCache::invalidate();
 
         $this->info('Import INPN terminé.');
         $this->line('SQL portable : `php artisan portail:export-sql`.');

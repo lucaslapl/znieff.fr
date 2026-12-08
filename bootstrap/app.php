@@ -12,6 +12,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -33,11 +34,17 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Les routes /api/* rendent toujours du JSON (404, 429…), même
+        // sans en-tête Accept: application/json.
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request, Throwable $e): bool => $request->is('api/*') || $request->expectsJson()
+        );
+
         // Pages d'erreur personnalisées (Inertia Error.vue) pour les
-        // visites directes ; les navigations Inertia (XHR) rendent Error.vue
-        // côté client.
+        // visites directes ; les navigations Inertia (XHR) et l'API
+        // rendent Error.vue côté client / du JSON côté serveur.
         $exceptions->render(function (Throwable $e, Request $request) {
-            if ($request->expectsJson()) {
+            if ($request->expectsJson() || $request->is('api/*')) {
                 return null;
             }
 

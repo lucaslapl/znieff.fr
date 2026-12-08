@@ -151,9 +151,9 @@ final class Chapeaux
      * @param  int  $nbCommunes  total du périmètre (pas seulement la page affichée)
      * @param  array{nom: string, part_commune: float}|null  $principale  commune la plus couverte du périmètre entier
      */
-    public static function natura(array $s, int $nbCommunes, ?array $principale): string
+    public static function natura(array $s, int $nbCommunes, ?array $principale, bool $docobPresent = false): string
     {
-        return implode(' ', self::naturaFaits($s, $nbCommunes, $principale));
+        return implode(' ', self::naturaFaits($s, $nbCommunes, $principale, $docobPresent));
     }
 
     /**
@@ -161,9 +161,10 @@ final class Chapeaux
      *
      * @param  array{code: string, type: ?string, nom: string, superficie_ha: ?float, superficie_ref_ha: ?float, date_designation: ?string, date_modif_geo: ?string}  $s
      * @param  array{nom: string, part_commune: float}|null  $principale
+     * @param  bool  $docobPresent  DOCOB disponible localement (lien « ci-dessous »)
      * @return list<string>
      */
-    public static function naturaFaits(array $s, int $nbCommunes, ?array $principale): array
+    public static function naturaFaits(array $s, int $nbCommunes, ?array $principale, bool $docobPresent = false): array
     {
         $type = strtoupper((string) ($s['type'] ?? 'SIC'));
         $faits = ['Site Natura 2000 ('.$type.') « '.$s['nom'].' » ('.$s['code'].')'];
@@ -186,7 +187,9 @@ final class Chapeaux
             $fait .= ', selon le croisement précalculé du portail';
         }
         $faits[] = $fait.'.';
-        $faits[] = 'Habitats et espèces d\'intérêt communautaire du formulaire standard listés sur cette page ; document d\'objectifs (DOCOB) consultable sur la fiche INPN.';
+        $faits[] = $docobPresent
+            ? 'Habitats et espèces d\'intérêt communautaire du formulaire standard listés sur cette page ; document d\'objectifs (DOCOB) téléchargeable ci-dessous.'
+            : 'Habitats et espèces d\'intérêt communautaire du formulaire standard listés sur cette page ; document d\'objectifs (DOCOB) consultable sur la fiche INPN.';
 
         return $faits;
     }

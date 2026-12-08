@@ -70,7 +70,7 @@ class NaturaSiteController extends Controller
      * Fiche d'un site Natura 2000 (SIC/ZSC ou ZPS) — code européen FR.
      * Habitats et espèces d'intérêt communautaire du formulaire standard,
      * listés tels quels (paginés serveur) — crédit INPN/MNHN ; le DOCOB
-     * reste sur la fiche INPN.
+     * est servi en local quand il est disponible.
      */
     public function show(Request $request, string $code): Response
     {
@@ -96,10 +96,6 @@ class NaturaSiteController extends Controller
             'date_designation' => $site->date_designation?->toDateString(),
             'date_modif_geo' => $site->date_modif_geo?->toDateString(),
         ];
-        $chapeau = Chapeaux::natura($chapeauArgs, $communes['total'], $communes['principale']);
-
-        $url = route('natura.show', $site->code);
-
         // DOCOB (INPN/MNHN) : présent si importé (table natura_docob) ET
         // fichier bien présent sur le disque — sinon le lien affiché serait
         // un 404 (répertoire de stockage non déployé). Les DOCOB sont des
@@ -107,6 +103,10 @@ class NaturaSiteController extends Controller
         // éditoriale, cf. App\Support\Especes::docobSitesNatura).
         $cheminDocob = rtrim((string) config('portail.stockage_docob'), '/').'/'.$site->code.'.pdf';
         $docobPresent = DB::table('natura_docob')->where('site_code', $site->code)->exists() && is_file($cheminDocob);
+
+        $chapeau = Chapeaux::natura($chapeauArgs, $communes['total'], $communes['principale'], $docobPresent);
+
+        $url = route('natura.show', $site->code);
 
         return Inertia::render('Natura/Show', [
             'meta' => ['title' => sprintf('%s « %s » — Natura 2000 %s', strtoupper((string) $site->type), $site->nom, $site->code), 'description' => Chapeaux::meta($chapeau), 'canonical' => $url],
@@ -123,7 +123,7 @@ class NaturaSiteController extends Controller
                 'geojson' => '/geo/natura/'.$site->code.'.geojson',
             ],
             'chapeau' => $chapeau,
-            'chapeauFaits' => Chapeaux::naturaFaits($chapeauArgs, $communes['total'], $communes['principale']),
+            'chapeauFaits' => Chapeaux::naturaFaits($chapeauArgs, $communes['total'], $communes['principale'], $docobPresent),
             'communes' => array_map(fn (array $c) => [
                 'slug' => $c['slug'],
                 'nom' => $c['nom'],

@@ -73,6 +73,16 @@ class DocobNaturaTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('docob.present', true)
                 ->where('docob.url', route('natura.docob', 'FR2300128'))
+                // Le chapeau reflète la présence du DOCOB local.
+                ->where('chapeau', fn (string $c) => str_contains($c, 'DOCOB') && str_contains($c, 'téléchargeable ci-dessous'))
+            );
+    }
+
+    public function test_chapeau_sans_docob_renvoie_vers_inpn(): void
+    {
+        $this->get('/natura/FR2300128')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('chapeau', fn (string $c) => str_contains($c, 'DOCOB') && str_contains($c, 'fiche INPN'))
             );
     }
 

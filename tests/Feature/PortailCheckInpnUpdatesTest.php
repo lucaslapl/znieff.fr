@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\ReferentielImport;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -14,6 +16,8 @@ use Tests\TestCase;
  */
 class PortailCheckInpnUpdatesTest extends TestCase
 {
+    use RefreshDatabase;
+
     private string $fichierEtat;
 
     protected function setUp(): void
@@ -138,6 +142,26 @@ class PortailCheckInpnUpdatesTest extends TestCase
         $this->fakeTroisDatasets('2026-12-20T05:33:50+00:00');
         $this->artisan('portail:check-inpn-updates', ['--reset' => true])
             ->expectsOutputToContain('Aucune mise à jour détectée')
+            ->assertExitCode(0);
+    }
+
+    public function test_premier_lancement_signale_les_ressources_publiees_depuis_le_dernier_import(): void
+    {
+        // Dernier import ZNIEFF le 1er décembre : la ressource publiée le
+        // 9 décembre doit être signalée « en attente » dès le 1er lancement
+        // (pas de fichier d'état local, comme en production au déploiement).
+        ReferentielImport::create([
+            'source' => 'znieff',
+            'version_source' => 'extraction ZNIEFF INPN — juin 2025',
+            'nb_entites' => 20078,
+            'importe_le' => '2026-12-01 10:00:00',
+        ]);
+
+        $this->fakeTroisDatasets('2026-12-09T05:33:50+00:00');
+
+        $this->artisan('portail:check-inpn-updates')
+            ->expectsOutputToContain('1 mise(s) à jour détectée(s)')
+            ->expectsOutputToContain('ZNIEFF I métropole')
             ->assertExitCode(0);
     }
 

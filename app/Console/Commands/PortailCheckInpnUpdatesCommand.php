@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ReferentielImport;
 use App\Services\DatagouvClient;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -11,8 +13,10 @@ use Illuminate\Support\Facades\Log;
  * data.gouv.fr (API publique : last_modified + checksum des ressources).
  *
  * L'état de référence est enregistré dans un JSON local
- * (portail.datagouv.fichier_etat) : au premier lancement il sert de
- * baseline, --reset le réinitialise. Les nouveautés détectées sont
+ * (portail.datagouv.fichier_etat) : au premier lancement, sans état
+ * local, la référence est la date du dernier import (referentiel_imports)
+ * — les ressources publiées depuis sont signalées « en attente » ;
+ * --reset force une baseline sans aucun signalement. Les nouveautés détectées sont
  * affichées et journalisées (Log::warning) — l'import proprement dit
  * reste manuel : `portail:import-inpn --source=all` en local (un seul
  * import à la fois), puis export SQL déployé via Plesk (pas de shell
@@ -52,7 +56,9 @@ class PortailCheckInpnUpdatesCommand extends Command
                 continue; // on garde l'ancien état pour cette source
             }
 
-            // Premier lancement (ou --reset) : baseline, aucun signalement.
+            // Premier lancement (ou --reset) sans état local : la référence
+            // devient la date du DERNIER IMPORT de la source (referentiel_imports)
+            // — les ressources publiées depuis sont signalées « en attente ».
             $avaitEtat = (bool) (! $reset && is_array($etat[$source]['resources'] ?? null));
             $avant = [];
             if ($avaitEtat) {
@@ -60,6 +66,9 @@ class PortailCheckInpnUpdatesCommand extends Command
                     $avant[(string) $id] = is_array($r) ? $r : [];
                 }
             }
+            $dernierImport = $avaitEtat || $reset
+                ? null
+                : ReferentielImport::query()->where('source', $source)->value('importe_le');
 
             $apres = [];
             foreach ($dataset['resources'] as $r) {
@@ -71,12 +80,17 @@ class PortailCheckInpnUpdatesCommand extends Command
                 ];
 
                 $ancien = $avant[$r['id']] ?? null;
-                if (! $avaitEtat) {
-                    // baseline : rien à signaler
-                } elseif ($ancien === null) {
-                    $changements[] = ['source' => $source, 'type' => 'nouveau', 'r' => $r];
-                } elseif (($ancien['last_modified'] ?? null) !== $r['last_modified']
-                    || ($ancien['checksum'] ?? null) !== $r['checksum']) {
+                if ($avaitEtat) {
+                    if ($ancien === null) {
+                        $changements[] = ['source' => $source, 'type' => 'nouveau', 'r' => $r];
+                    } elseif (($ancien['last_modified'] ?? null) !== $r['last_modified']
+                        || ($ancien['checksum'] ?? null) !== $r['checksum']) {
+                        $changements[] = ['source' => $source, 'type' => 'modifie', 'r' => $r];
+                    }
+                } elseif ($dernierImport instanceof Carbon
+                    && $r['last_modified'] !== null
+                    && Carbon::parse($r['last_modified'])->gt($dernierImport)) {
+                    // Publié depuis le dernier import : en attente de réimport.
                     $changements[] = ['source' => $source, 'type' => 'modifie', 'r' => $r];
                 }
             }

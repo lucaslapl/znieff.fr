@@ -69,6 +69,13 @@ const jsonLd = JSON.stringify({
             <div class="stat"><div class="num">{{ nombre(stats.aires) }}</div><div class="lab">aires protégées</div></div>
         </div>
 
+        <div class="faq-cta">
+            <p>
+                <strong>Une question ?</strong> ZNIEFF, Natura 2000, ABC… retrouvez toutes les explications
+                dans la <Link :href="route('faq.index')">FAQ du portail →</Link>
+            </p>
+        </div>
+
         <p class="attribution">
             Données : INPN · MNHN (conditions de réutilisation affichées sur chaque fiche). Référentiels : IGN, INSEE, geo.api.gouv.fr.
         </p>

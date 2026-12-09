@@ -115,6 +115,45 @@ h3 { font-size: 0.98rem; color: var(--vert); margin: 1.1rem 0 0.4rem; }
 .onglet:hover { border-color: var(--vert); }
 .onglet.actif { background: var(--vert); border-color: var(--vert); color: var(--blanc); font-weight: 700; }
 
+/* FAQ : accordéon animé. Le contenu reste dans le DOM (SEO/SSR) ;
+   on anime grid-template-rows 0fr -> 1fr, propre à chaque question. */
+.plate.faq .faq-item { border-bottom: 1px solid var(--bord); }
+.plate.faq .faq-item:last-child { border-bottom: none; }
+.faq-q {
+    display: block;
+    width: 100%;
+    padding: 0.55rem 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    font-weight: 600;
+    color: var(--vert-fonce);
+}
+.faq-q::before { content: "+ "; color: var(--vert); font-weight: 700; }
+.faq-q[aria-expanded="true"]::before { content: "– "; }
+.faq-q:hover, .faq-q:focus-visible { color: var(--vert); }
+.faq-r {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition: grid-template-rows 0.3s ease, opacity 0.25s ease;
+}
+.faq-r.ferme { grid-template-rows: 0fr; opacity: 0; }
+.faq-r-inner { overflow: hidden; min-height: 0; }
+.faq-r-inner .reponse { margin: 0.1rem 0 0.7rem; padding-left: 1.1rem; color: var(--encre); max-width: 78ch; }
+
+/* Encadré « Une question ? » sous les chiffres de l'accueil. */
+.faq-cta {
+    margin-top: 1.25rem;
+    background: var(--vert-clair);
+    border: 1px solid var(--bord);
+    border-radius: 10px;
+    padding: 0.85rem 1.25rem;
+    font-size: 0.95rem;
+}
+
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
 .stat { background: var(--blanc); border: 1px solid var(--bord); border-radius: 10px; padding: 0.9rem 1rem; text-align: center; }
 .stat .num { font-size: 1.45rem; font-weight: 700; color: var(--vert); }

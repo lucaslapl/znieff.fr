@@ -100,6 +100,7 @@ const libellesVersions = {
                 <div>
                     <ul class="liens">
                         <li><Link :href="route('donnees.index')">Données &amp; méthodologie</Link></li>
+                        <li><Link :href="route('faq.index')">FAQ</Link></li>
                         <li><Link :href="route('api-publique')">API publique v1</Link></li>
                         <li><Link :href="route('contact.index')">Contact</Link></li>
                         <li><Link :href="route('legal.mentions')">Mentions légales</Link></li>

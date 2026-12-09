@@ -7,6 +7,7 @@ use App\Http\Controllers\CommuneController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DonneesController;
 use App\Http\Controllers\EspeceController;
+use App\Http\Controllers\FaqController;
 use App\Http\Controllers\GeologieController;
 use App\Http\Controllers\HabitatController;
 use App\Http\Controllers\HomeController;
@@ -82,6 +83,10 @@ Route::get('/carte/commune/{slug}', [CarteController::class, 'commune'])
     ->name('carte.commune');
 
 Route::get('/donnees', [DonneesController::class, 'index'])->name('donnees.index');
+
+// FAQ publique : présentation du portail + glossaire (contenu
+// rédactionnel dans la page Vue, lien en pied de page).
+Route::get('/faq', [FaqController::class, 'index'])->name('faq.index');
 
 // Page descriptive « API publique » : présentation, conditions de
 // réutilisation INPN et renvoi vers la doc interactive /api/doc. Le chemin

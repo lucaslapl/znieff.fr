@@ -119,6 +119,29 @@ return [
 
     /*
     |----------------------------------------------------------------------
+    | data.gouv.fr — détection des mises à jour des jeux de données INPN
+    |----------------------------------------------------------------------
+    | API publique consultée par portail:check-inpn-updates (CRON) :
+    | métadonnées des ressources (last_modified, checksum). data.gouv.fr
+    | ne sert ici qu'à DÉTECTER les nouveautés — les données brutes restent
+    | importées depuis le dossier local INPN (bind mount), jamais
+    | téléchargées via cette API.
+    */
+    'datagouv' => [
+        'api' => 'https://www.data.gouv.fr/api/1',
+        // source interne (cf. referentiel_imports) => slug du jeu de données
+        'datasets' => [
+            'znieff' => 'inpn-donnees-du-programme-znieff',
+            'natura' => 'inpn-donnees-du-programme-natura-2000',
+            'aires' => 'inpn-donnees-du-programme-espaces-proteges',
+        ],
+        // État de référence local : baseline au 1er lancement, --reset pour
+        // le réinitialiser. Jamais commité (storage/).
+        'fichier_etat' => env('PORTAIL_DATAGOUV_ETAT', storage_path('app/portail/datagouv-etat.json')),
+    ],
+
+    /*
+    |----------------------------------------------------------------------
     | Surcouches GeoJSON précalculées (public/geo)
     |----------------------------------------------------------------------
     | générées par portail:import-inpn, servies statiquement (jamais

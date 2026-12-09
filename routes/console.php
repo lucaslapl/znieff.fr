@@ -14,3 +14,11 @@ Artisan::command('inspire', function () {
 // tâches) avec le binaire PHP absolu du domaine :
 //   /opt/plesk/php/8.4/bin/php artisan ssr:watchdog
 Schedule::command('ssr:watchdog')->everyFiveMinutes()->withoutOverlapping();
+
+// Détection des mises à jour des jeux de données INPN publiés sur
+// data.gouv.fr : chaque jour à 6 h, compare les last_modified/checksum
+// de l'API publique à l'état de référence local (baseline au 1er
+// lancement). En production Plesk, appeler plutôt la commande
+// directement par le cron système (comme ssr:watchdog) :
+//   /opt/plesk/php/8.4/bin/php artisan portail:check-inpn-updates
+Schedule::command('portail:check-inpn-updates')->dailyAt('06:00')->withoutOverlapping();

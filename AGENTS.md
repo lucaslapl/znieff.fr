@@ -111,7 +111,10 @@ puis exportées en SQL portable + GeoJSON statiques.
   (`knuckleswtf/scribe`, dev) en statique dans `public/docs/`, commitée et
   servie sur `/api/doc` par `Api\V1\DocController` — la régénérer en local
   avec `SCRIBE_BASE_URL=https://znieff.fr php artisan scribe:generate`
-  (sinon le serveur documenté pointe vers le local). Lien « API publique v1 »
+  (sinon le serveur documenté pointe vers le local), **puis**
+  `php artisan scribe:fix-array-examples` : supprime les exemples de
+  tableaux d'objets de la spec OpenAPI, que les visionneuses tierces
+  (data.gouv.fr…) afficheraient en « [object Object] ». Lien « API publique v1 »
   en pied de page ; `Disallow: /api/` dans le robots.
 - `database/migrations/` — 13 migrations. Aucune colonne géométrique (les tables
   d'espèces/habitats `znieff_especes`, `natura_especes`, `natura_habitats` sont

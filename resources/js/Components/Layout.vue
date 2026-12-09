@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
+import BandeauInpn from './BandeauInpn.vue';
 
 const props = defineProps({
     titre: { type: String, default: null },
@@ -23,6 +24,24 @@ const ogUrl = computed(() => meta.value.canonical ?? String(page.props.ziggy?.lo
 
 // Libellés courts des clés de config portail.inpn.versions, pour le
 // footer (la version longue reste affichée à côté).
+// Pages contenant des liens vers l'INPN (hors fiches espèces, toujours
+// en ligne sur inpn.mnhn.fr) : bandeau d'avertissement tant que l'INPN
+// n'est pas entièrement revenu.
+const pagesAvecLiensInpn = [
+    'Aires/Show',
+    'Api/Index',
+    'Donnees/Index',
+    'Faq/Index',
+    'Geologie/Index',
+    'Geologie/Show',
+    'Habitats/Index',
+    'Habitats/Show',
+    'Legal/MentionsLegales',
+    'Natura/Show',
+    'Zonages/Show',
+];
+const afficheBandeauInpn = computed(() => pagesAvecLiensInpn.includes(page.component));
+
 const libellesVersions = {
     znieff: 'ZNIEFF I et II',
     natura: 'Natura 2000',
@@ -70,6 +89,8 @@ const libellesVersions = {
                 <Link :href="route('carte.index')">Carte</Link>
             </nav>
         </header>
+
+        <BandeauInpn v-if="afficheBandeauInpn" />
 
         <main>
             <slot />

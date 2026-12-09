@@ -47,6 +47,16 @@ nav.main a { color: #d6e4d8; text-decoration: none; font-size: 0.92rem; }
 nav.main a.active, nav.main a:hover { color: #fff; text-decoration: underline; }
 .header-right { margin-left: auto; font-size: 0.8rem; opacity: 0.75; }
 
+/* Bandeau d'avertissement (ex. remise en ligne progressive de l'INPN) */
+.bandeau-attention {
+    background: #fef3c7;
+    border-bottom: 1px solid #f59e0b;
+    color: #92400e;
+    padding: 0.55rem 1.5rem;
+    font-size: 0.88rem;
+    text-align: center;
+}
+
 main { max-width: 1060px; margin: 0 auto; padding: 1.75rem 1.5rem 3rem; }
 
 /* ---------- Notions communes ---------- */

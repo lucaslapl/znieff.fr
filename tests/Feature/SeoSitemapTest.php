@@ -109,6 +109,7 @@ class SeoSitemapTest extends TestCase
         foreach ([
             route('home'),
             route('donnees.index'),
+            route('faq.index'),
             route('legal.mentions'),
             route('legal.confidentialite'),
             route('carte.index'),

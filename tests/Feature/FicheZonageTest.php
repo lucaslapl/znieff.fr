@@ -182,6 +182,31 @@ class FicheZonageTest extends TestCase
     }
 
     /**
+     * Un taxon cité sur plusieurs lignes REF_ESPECE (synonymes résolus vers
+     * le même cd_ref) compte pour UNE espèce : la liste ne doit pas afficher
+     * plus de lignes que les compteurs (« Tous » et boutons par groupe).
+     */
+    public function test_taxon_cite_sous_plusieurs_noms_compte_pour_un_seul(): void
+    {
+        DB::table('znieff_especes')->insert([
+            ['zonage_id' => '230009093', 'cd_ref' => 3161, 'nom_cite' => '<i>Charadrius apricarius</i> (Linnaeus, 1758)', 'groupe_taxo' => 'Oiseaux', 'determinante' => true, 'confidentielle' => false],
+            ['zonage_id' => '230009093', 'cd_ref' => 3161, 'nom_cite' => '<i>Pluvialis apricaria</i> var. synonyme', 'groupe_taxo' => 'Oiseaux', 'determinante' => true, 'confidentielle' => false],
+        ]);
+
+        $this->get('/znieff/230009093')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('nbEspeces', 2) // 2 taxons distincts, pas 4 lignes
+            ->where('nbEspecesTotal', 2)
+            ->has('especes', 2)
+            ->where('groupes.0.groupe', 'Mammifères')
+            ->where('groupes.0.n', 1)
+            ->where('groupes.1.groupe', 'Oiseaux')
+            ->where('groupes.1.n', 1) // Pluvialis compté une fois malgré ses 3 lignes
+            ->where('paginationEspeces.total', 2)
+            ->where('paginationEspeces.derniere', 1)
+        );
+    }
+
+    /**
      * Pagination serveur de la section « Espèces » (?page_especes=) :
      * 32 espèces déterminantes visibles (2 semées + 30) → 25 + 7.
      */

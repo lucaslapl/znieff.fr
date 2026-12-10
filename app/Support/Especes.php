@@ -59,23 +59,27 @@ final class Especes
                 }
             });
 
-        // Une espèce citée peut apparaître sur plusieurs lignes REF_ESPECE :
-        // on compte et on liste les taxons DISTINCTS (cohérent avec la somme
-        // des compteurs des sous-onglets groupesZonage). cd_ref = 0 : taxon
-        // non résolu dans TAXREF (ex. Guyane) — on compte alors sur le nom
-        // cité, sinon toutes ces lignes seraient comptées pour un seul taxon.
+        // Une espèce citée peut apparaître sur plusieurs lignes REF_ESPECE
+        // (synonymes résolus vers le même cd_ref) : on compte et on liste
+        // les taxons DISTINCTS, sur la même clé (voir cleTaxon) — la liste
+        // ne doit jamais afficher plus de lignes que le compteur.
         $total = (int) (clone $query)
-            ->selectRaw('COUNT(DISTINCT CASE WHEN cd_ref = 0 THEN CAST(nom_cite AS CHAR) ELSE CAST(cd_ref AS CHAR) END) AS aggregate')
+            ->selectRaw('COUNT(DISTINCT '.self::cleTaxon().') AS aggregate')
             ->value('aggregate');
         $derniere = max(1, (int) ceil($total / $parPage));
         $page = min(max(1, $page), $derniere);
 
+        // Un taxon = une ligne : GROUP BY sur la clé avec une valeur
+        // déterministe par colonne (MIN), équivalent portable d'un
+        // DISTINCT ON — un simple DISTINCT sur les 4 colonnes afficherait
+        // un même taxon plusieurs fois (noms cités différents).
         $items = (clone $query)
-            ->distinct()
-            ->orderBy('groupe_taxo')
-            ->orderBy('nom_cite')
+            ->groupByRaw(self::cleTaxon())
+            ->selectRaw('MIN(cd_ref) AS cd_ref, MIN(nom_cite) AS nom_cite, MIN(nom_vernaculaire) AS nom_vernaculaire, MIN(groupe_taxo) AS groupe_taxo')
+            ->orderByRaw('MIN(groupe_taxo)')
+            ->orderByRaw('MIN(nom_cite)')
             ->forPage($page, $parPage)
-            ->get(['cd_ref', 'nom_cite', 'nom_vernaculaire', 'groupe_taxo'])
+            ->get()
             ->map(fn ($r) => (object) [
                 'cd_ref' => (int) $r->cd_ref,
                 'nom' => self::textePur((string) $r->nom_cite),
@@ -116,13 +120,28 @@ final class Especes
             ->where('zonage_id', $zonageId)
             ->where('determinante', true)
             ->groupBy('groupe_taxo')
-            // Même comptage que especesZonagePagine : cd_ref = 0 (taxon non
-            // résolu dans TAXREF) est compté sur le nom cité, pas pour un seul.
-            ->selectRaw('groupe_taxo, COUNT(DISTINCT CASE WHEN cd_ref = 0 THEN CAST(nom_cite AS CHAR) ELSE CAST(cd_ref AS CHAR) END) AS n')
+            // Même clé de dédoublonnage que especesZonagePagine (voir cleTaxon).
+            ->selectRaw('groupe_taxo, COUNT(DISTINCT '.self::cleTaxon().') AS n')
             ->orderBy('groupe_taxo')
             ->get()
             ->map(fn ($r) => ['groupe' => self::groupe($r->groupe_taxo), 'n' => (int) $r->n])
             ->all();
+    }
+
+    /**
+     * Nombre total d'espèces déterminantes visibles d'une ZNIEFF (taxons
+     * distincts, hors confidentielles/sensibles) : alimente le chapeau
+     * « N espèces déterminantes » et le bouton « Tous ». Calculé
+     * directement (et non par somme des compteurs par groupe) : un taxon
+     * présent dans plusieurs groupes taxonomiques n'y est compté qu'une fois.
+     */
+    public static function compteEspecesZonage(string $zonageId): int
+    {
+        return (int) self::znieffVisibles(self::deptsZonage($zonageId))
+            ->where('zonage_id', $zonageId)
+            ->where('determinante', true)
+            ->selectRaw('COUNT(DISTINCT '.self::cleTaxon().') AS aggregate')
+            ->value('aggregate');
     }
 
     /**
@@ -726,6 +745,17 @@ final class Especes
     // ------------------------------------------------------------------
     // Interne
     // ------------------------------------------------------------------
+
+    /**
+     * Clé SQL de dédoublonnage d'un taxon cité, identique pour le comptage
+     * et la liste : le cd_ref résolu, sinon le nom cité (cd_ref = 0 : taxon
+     * non résolu dans TAXREF, ex. Guyane). CHAR(20) et jamais CHAR seul :
+     * sous Postgres, CAST(x AS CHAR) tronque à un seul caractère.
+     */
+    private static function cleTaxon(): string
+    {
+        return 'CASE WHEN cd_ref = 0 THEN nom_cite ELSE CAST(cd_ref AS CHAR(20)) END';
+    }
 
     /**
      * Condition LIKE insensible à la casse quel que soit le moteur :

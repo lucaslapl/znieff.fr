@@ -156,7 +156,7 @@ class ZonageController extends Controller
             'pagination' => $this->paginationFiche('znieff.show', ['id' => $zonage->id], $communes['page'], self::PAR_PAGE, $communes['total']),
             'especes' => $especes['items'],
             'nbEspeces' => $especes['total'],
-            'nbEspecesTotal' => array_sum(array_column($groupes, 'n')),
+            'nbEspecesTotal' => Especes::compteEspecesZonage($zonage->id),
             'groupes' => $groupes,
             'groupeActif' => $groupe,
             'pdf' => [

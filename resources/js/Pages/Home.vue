@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import Layout from '../Components/Layout.vue';
 import SearchBar from '../Components/SearchBar.vue';
 
@@ -7,7 +7,8 @@ import SearchBar from '../Components/SearchBar.vue';
  * Accueil (itération d) : hero + searchbar (recherche transverse)
  * et compteurs factuels du référentiel courant. Le <head> (title,
  * description, canonical, OG) est centralisé dans le Layout à partir
- * de la prop meta ; ici seul le JSON-LD WebSite + SearchAction est posé.
+ * de la prop meta ; ici seul le JSON-LD WebSite + SearchAction est posé
+ * (dans le body de la page, voir le commentaire du <script>).
  */
 const props = defineProps({
     meta: { type: Object, required: true },
@@ -41,9 +42,12 @@ const jsonLd = JSON.stringify({
 
 <template>
     <Layout :titre="null">
-        <Head>
-            <script type="application/ld+json">{{ jsonLd }}</script>
-        </Head>
+        <!-- JSON-LD WebSite + SearchAction : posé dans le body (pas dans <Head>)
+             car le rendu SSR d'Inertia/unhead sérialise le contenu d'un <script>
+             passé par <Head> en attribut (innerHTML="...") au lieu du contenu de
+             la balise — Google lirait un script vide. En v-html dans le body, le
+             SSR rend le JSON brut. Valide aussi côté client. -->
+        <script type="application/ld+json" v-html="jsonLd"></script>
         <section class="hero">
             <h1>Explorez le patrimoine naturel de votre territoire en quelques clics.</h1>
             <p>

@@ -46,8 +46,13 @@ class AvisTest extends TestCase
 
         $reponse = $this->post('/avis', $this->payloadValide());
 
-        $reponse->assertRedirect(route('avis.index'));
+        // Envoi réussi : redirection vers l'accueil, confirmation en flash.
+        $reponse->assertRedirect(route('home'));
         $reponse->assertSessionHas('flash.avis');
+
+        // Le flash est bien exposé à l'arrivée sur l'accueil (bandeau).
+        $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('flash.avis', 'Merci pour votre avis ! Il a bien été transmis à l\'éditeur du site — vous recevrez une réponse à l\'adresse indiquée.'));
 
         Mail::assertSent(AvisMessage::class, function (AvisMessage $mail): bool {
             $mail->assertTo((string) config('portail.avis.email'));
@@ -67,7 +72,7 @@ class AvisTest extends TestCase
 
         $reponse = $this->post('/avis', $this->payloadValide(['email' => '']));
 
-        $reponse->assertRedirect(route('avis.index'));
+        $reponse->assertRedirect(route('home'));
         $reponse->assertSessionHas('flash.avis');
 
         Mail::assertSent(AvisMessage::class, function (AvisMessage $mail): bool {
@@ -159,7 +164,7 @@ class AvisTest extends TestCase
         Mail::fake();
 
         for ($i = 0; $i < 5; $i++) {
-            $this->post('/avis', $this->payloadValide())->assertRedirect(route('avis.index'));
+            $this->post('/avis', $this->payloadValide())->assertRedirect(route('home'));
         }
 
         $this->post('/avis', $this->payloadValide())->assertStatus(429);

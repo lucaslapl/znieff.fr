@@ -1,5 +1,6 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import Layout from '../Components/Layout.vue';
 import SearchBar from '../Components/SearchBar.vue';
 
@@ -21,6 +22,11 @@ const nombre = (n) => n.toLocaleString('fr-FR');
 // <script setup> : ZiggyVue ne l'injecte que dans les templates — crash SSR).
 const page = usePage();
 const urlBase = String(page.props.ziggy?.url ?? '/').replace(/\/$/, '');
+
+// Confirmation d'envoi d'un avis (redirect()->route('home') avec flash
+// depuis AvisController) et éventuelle erreur d'envoi — consommées ici.
+const confirmationAvis = computed(() => page.props.flash?.avis ?? null);
+const erreurEnvoi = computed(() => page.props.flash?.erreur ?? null);
 
 const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
@@ -48,6 +54,12 @@ const jsonLd = JSON.stringify({
              la balise — Google lirait un script vide. En v-html dans le body, le
              SSR rend le JSON brut. Valide aussi côté client. -->
         <script type="application/ld+json" v-html="jsonLd"></script>
+        <div v-if="confirmationAvis" class="plate confirmation" role="status">
+            <p>{{ confirmationAvis }}</p>
+        </div>
+        <div v-if="erreurEnvoi" class="plate erreur-envoi" role="alert">
+            <p>{{ erreurEnvoi }}</p>
+        </div>
         <section class="hero">
             <h1>Explorez le patrimoine naturel de votre territoire en quelques clics.</h1>
             <p>

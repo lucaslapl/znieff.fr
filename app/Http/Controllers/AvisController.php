@@ -55,8 +55,9 @@ class AvisController extends Controller
                 ->with('flash.erreur', 'Une erreur est survenue lors de l\'envoi de votre avis (problème de serveur de courriel). Merci de réessayer dans quelques minutes.');
         }
 
+        // Envoi réussi : retour à l'accueil avec la confirmation en flash.
         return redirect()
-            ->route('avis.index')
+            ->route('home')
             ->with('flash.avis', 'Merci pour votre avis ! Il a bien été transmis à l\'éditeur du site'.($request->donneesAvis()['email'] ? ' — vous recevrez une réponse à l\'adresse indiquée' : '').'.');
     }
 }

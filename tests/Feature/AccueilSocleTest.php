@@ -56,4 +56,26 @@ class AccueilSocleTest extends TestCase
             ->has('ziggy.location')
             ->has('site.referentiels'));
     }
+
+    public function test_le_mode_maintenance_affiche_la_page_503(): void
+    {
+        // php artisan down (déploiement) écrit storage/framework/down :
+        // toutes les pages répondent 503 avec la page d'erreur Inertia.
+        $fichier = storage_path('framework/down');
+        file_put_contents($fichier, json_encode(['retry' => 60]));
+
+        try {
+            $reponse = $this->get('/');
+            $reponse->assertStatus(503);
+            // L'en-tête Retry-After posé par artisan down est conservé.
+            $reponse->assertHeader('Retry-After', '60');
+            $reponse->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Error')
+                ->where('status', 503)
+                ->has('ziggy.routes')
+                ->has('site.referentiels'));
+        } finally {
+            @unlink($fichier);
+        }
+    }
 }

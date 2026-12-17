@@ -7,6 +7,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tighten\Ziggy\Ziggy;
@@ -50,11 +51,20 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            // La ValidationException a son propre traitement par Laravel
+            // (redirection avec erreurs flashées pour une requête navigateur,
+            // 422 JSON sinon) : hors debug, ne pas la transformer en page
+            // d'erreur 500 — sinon tout formulaire soumis avec un champ
+            // invalide (contact, avis…) affiche une 500 en production.
+            if ($e instanceof ValidationException) {
+                return null;
+            }
+
             $status = $e instanceof HttpExceptionInterface
                 ? $e->getStatusCode()
                 : 500;
 
-            if (! in_array($status, [403, 404, 419, 429, 500], true)) {
+            if (! in_array($status, [403, 404, 419, 429, 500, 503], true)) {
                 return null;
             }
 
@@ -67,7 +77,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // de groupe) : les props partagées (ziggy, site…) manquent et
             // route() planterait côté client dans le Layout (page blanche).
             // On les repasse donc explicitement au rendu de la page d'erreur.
-            return Inertia::render('Error', [
+            $reponse = Inertia::render('Error', [
                 'site' => [
                     'name' => config('app.name'),
                     'referentiels' => Referentiels::versions(),
@@ -78,5 +88,13 @@ return Application::configure(basePath: dirname(__DIR__))
             ])
                 ->toResponse($request)
                 ->setStatusCode($status);
+
+            // Le mode maintenance (php artisan down --retry=…) pose un
+            // en-tête Retry-After sur l'exception : on le conserve.
+            if ($e instanceof HttpExceptionInterface) {
+                $reponse->headers->add($e->getHeaders());
+            }
+
+            return $reponse;
         });
     })->create();

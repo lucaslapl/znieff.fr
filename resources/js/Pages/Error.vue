@@ -3,9 +3,10 @@ import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import Layout from '../Components/Layout.vue';
 
-// Page d'erreur personnalisée (403, 404, 419, 429, 500), rendue côté
+// Page d'erreur personnalisée (403, 404, 419, 429, 500, 503), rendue côté
 // serveur par bootstrap/app.php avec `status` et l'URL demandée. Les
-// 404 sont contextualisées selon la famille de la fiche visée.
+// 404 sont contextualisées selon la famille de la fiche visée. Le 503
+// couvre le mode maintenance (php artisan down pendant un déploiement).
 
 const props = defineProps({
     status: { type: Number, default: 404 },
@@ -20,6 +21,7 @@ const icons = {
     horloge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
     fleches: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
     alerte: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/>',
+    outil: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     triangle: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
 };
 
@@ -48,6 +50,11 @@ const base = {
         icon: icons.alerte,
         title: 'Erreur inattendue',
         message: 'Une erreur inattendue est survenue de notre côté. Réessayez dans un instant.',
+    },
+    503: {
+        icon: icons.outil,
+        title: 'Maintenance en cours',
+        message: 'Le portail est momentanément indisponible pour cause de maintenance (déploiement d\'une mise à jour). Merci de réessayer dans quelques instants.',
     },
 };
 
@@ -112,8 +119,9 @@ const content = computed(() => {
     };
 
     if (props.status !== 404) {
-        // 419 et 500 : pas de lien de navigation, mais un rechargement.
-        const primary = props.status === 419 || props.status === 500
+        // 419, 500 et 503 : pas de lien de navigation (la cible serait
+        // indisponible aussi), mais un rechargement de la page.
+        const primary = [419, 500, 503].includes(props.status)
             ? null
             : { label: 'Retour à l\'accueil', href: '/' };
         return { ...generic, primary };
@@ -129,6 +137,10 @@ const content = computed(() => {
 
 const secondary = computed(() => {
     switch (props.status) {
+        case 503:
+            // Pendant une maintenance, toutes les pages répondent 503 :
+            // aucun lien de navigation, seulement recharger + contact.
+            return null;
         case 403:
             return { label: 'Voir la carte', href: '/carte' };
         case 404:

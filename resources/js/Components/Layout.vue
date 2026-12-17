@@ -109,7 +109,7 @@ const libellesVersions = {
                     <strong>Versions des données :</strong>
                     <ul class="versions">
                         <li v-for="(ref, source) in referentiels" :key="source">
-                            <b>{{ libellesVersions[source] ?? source }}</b> — {{ ref.version }}<template v-if="ref.importe_le"> (importé le {{ ref.importe_le }})</template>
+                            <b>{{ libellesVersions[source] ?? source }}</b> — {{ ref.version }}<template v-if="ref.importe_le"> (importé le {{ dateImporte(ref.importe_le) }})</template>
                         </li>
                     </ul>
                 </div>
@@ -124,6 +124,7 @@ const libellesVersions = {
                         <li><Link :href="route('faq.index')">FAQ</Link></li>
                         <li><Link :href="route('api-publique')">API publique v1</Link></li>
                         <li><Link :href="route('contact.index')">Contact</Link></li>
+                        <li><Link :href="route('avis.index')">Donner votre avis</Link></li>
                         <li><Link :href="route('legal.mentions')">Mentions légales</Link></li>
                         <li><Link :href="route('legal.confidentialite')">Politique de confidentialité</Link></li>
                     </ul>
@@ -142,6 +143,16 @@ export default {
         referentiels() {
             // Prop `site` partagée par HandleInertiaRequests.
             return (this.$page.props.site?.referentiels ?? {});
+        },
+    },
+    methods: {
+        // AAAA-MM-JJ (ISO, format partagé avec l'API) -> JJ-MM-AAAA, tel quel
+        // si la valeur ne respecte pas le format attendu.
+        dateImporte(iso) {
+            const morceaux = String(iso).split('-');
+            return (morceaux.length === 3 && morceaux[0].length === 4)
+                ? `${morceaux[2]}-${morceaux[1]}-${morceaux[0]}`
+                : iso;
         },
     },
 };

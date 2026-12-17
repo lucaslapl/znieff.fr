@@ -134,6 +134,26 @@ class AvisTest extends TestCase
         $reponse->assertSessionMissing('flash.avis');
     }
 
+    public function test_une_erreur_de_validation_redirige_au_lieu_d_une_500_quand_le_debug_est_off(): void
+    {
+        // Prod : APP_DEBUG=false. Le rendu d'exceptions personnalisé de
+        // bootstrap/app.php ne doit PAS transformer une ValidationException
+        // en page d'erreur 500 pour une requête navigateur (HTML) : Laravel
+        // doit la convertir en redirection avec erreurs, comme en debug.
+        config(['app.debug' => false]);
+        Mail::fake();
+
+        $reponse = $this->post('/avis', [
+            'type' => 'suggestion',
+            'message' => '',
+            'consentement' => false,
+        ]);
+
+        $reponse->assertStatus(302);
+        $reponse->assertSessionHasErrors(['message', 'consentement']);
+        Mail::assertNothingSent();
+    }
+
     public function test_la_route_est_throttlee_contre_le_spam(): void
     {
         Mail::fake();

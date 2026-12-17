@@ -124,7 +124,7 @@ const libellesVersions = {
                         <li><Link :href="route('faq.index')">FAQ</Link></li>
                         <li><Link :href="route('api-publique')">API publique v1</Link></li>
                         <li><Link :href="route('contact.index')">Contact</Link></li>
-                        <li><Link :href="route('avis.index')">Donner votre avis</Link></li>
+                        <li><Link :href="route('avis.index')">Donnez votre avis</Link></li>
                         <li><Link :href="route('legal.mentions')">Mentions légales</Link></li>
                         <li><Link :href="route('legal.confidentialite')">Politique de confidentialité</Link></li>
                     </ul>

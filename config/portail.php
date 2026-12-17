@@ -310,6 +310,23 @@ return [
     ],
 
     /*
+    |----------------------------------------------------------------------
+    | Formulaire d'avis (/avis) — RGPD, anonymat possible
+    |----------------------------------------------------------------------
+    | Même philosophie que /contact (courriel à l'éditeur, aucune donnée
+    | conservée en base, consentement explicite, honeypot, POST throttlé)
+    | mais l'avis peut être ANONYME : nom et e-mail facultatifs (l'e-mail
+    | ne sert que si l'utilisateur souhaite une réponse). Utilise la même
+    | boîte que le contact (CONTACT_EMAIL).
+    */
+    'avis' => [
+        'email' => env('CONTACT_EMAIL', 'contact@lucaslaplanche.fr'),
+        'objet_prefixe' => 'Avis Portail ZNIEFF',
+        'message_max' => 5000,
+        'throttle' => '5,1',
+    ],
+
+    /*
     | Répertoires d'export (SQL portable de déploiement, jamais dans git).
     */
     'export_dir' => storage_path('app/portail/deploy'),

@@ -6,8 +6,8 @@ import Layout from '../../Components/Layout.vue';
  * Politique de confidentialité — sur le modèle de l'Observatoire des
  * ABC, adapté à un portail en lecture seule : aucune donnée personnelle
  * collectée à la consultation (pas de compte). Seul le formulaire de
- * contact échange des données, sur consentement explicite, sans rien
- * conserver en base.
+ * contact et le formulaire d'avis (/avis, anonymat possible) échangent
+ * des données, sur consentement explicite, sans rien conserver en base.
  */
 const props = defineProps({
     meta: { type: Object, required: true },
@@ -28,12 +28,13 @@ const props = defineProps({
                 rien n'est enregistré à votre sujet lors de la navigation.
             </p>
             <p>
-                Seul le <strong><Link :href="route('contact.index')">formulaire de contact</Link></strong>
-                implique un échange de données personnelles :
+                Seuls le <strong><Link :href="route('contact.index')">formulaire de contact</Link></strong>
+                et le <strong><Link :href="route('avis.index')">formulaire d'avis</Link></strong>
+                impliquent un échange de données personnelles :
             </p>
             <ul style="margin-left:1.2rem">
-                <li><strong>Quelles données :</strong> votre nom, votre adresse e-mail, l'objet et le contenu de votre message ;</li>
-                <li><strong>Pourquoi (finalité) :</strong> transmettre votre message à l'éditeur du site par courriel et vous permettre d'obtenir une réponse ;</li>
+                <li><strong>Quelles données :</strong> pour le contact, votre nom, votre adresse e-mail, l'objet et le contenu de votre message ; pour l'avis, le type et le contenu de votre avis, plus votre adresse e-mail <em>uniquement si vous la renseignez</em> (l'avis peut être anonyme) ;</li>
+                <li><strong>Pourquoi (finalité) :</strong> transmettre votre message ou votre avis à l'éditeur du site par courriel et, le cas échéant, vous permettre d'obtenir une réponse ;</li>
                 <li><strong>Base légale :</strong> votre <strong>consentement explicite</strong> (case cochée obligatoire avant l'envoi) — art. 6.1.a du RGPD ;</li>
                 <li><strong>Conservation :</strong> <strong>aucune</strong> — le site ne stocke rien en base ; le message transite uniquement par courriel et est conservé dans la boîte de réception de l'éditeur le temps de son traitement ;</li>
                 <li><strong>Destinataires :</strong> l'éditeur du site uniquement (aucun tiers, aucun transfert hors UE).</li>
@@ -73,7 +74,7 @@ const props = defineProps({
         <h2>Conservation des données</h2>
         <div class="plate">
             <p>
-                Hors formulaire de contact (voir ci-dessus : aucune conservation par le site), aucune
+                Hors formulaires de contact et d'avis (voir ci-dessus : aucune conservation par le site), aucune
                 donnée personnelle n'est collectée, donc aucune conservation de donnée personnelle
                 n'a lieu. Les statistiques de fréquentation agrégées et anonymes (Matomo autohébergé)
                 sont conservées sur le serveur du site uniquement.

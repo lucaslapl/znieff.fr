@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AireProtegeeController;
 use App\Http\Controllers\ApiController;
+use App\Http\Controllers\AvisController;
 use App\Http\Controllers\CarteController;
 use App\Http\Controllers\CommuneController;
 use App\Http\Controllers\ContactController;
@@ -106,6 +107,14 @@ Route::get('/contact', [ContactController::class, 'index'])->name('contact.index
 Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:'.config('portail.contact.throttle', '5,1'))
     ->name('contact.store');
+
+// Formulaire d'avis public (/avis) : suggestion, bug, donnée à signaler…
+// L'avis peut être anonyme (e-mail facultatif, sert uniquement à répondre).
+// Comme /contact : courriel à l'éditeur, aucune donnée en base, POST throttlé.
+Route::get('/avis', [AvisController::class, 'index'])->name('avis.index');
+Route::post('/avis', [AvisController::class, 'store'])
+    ->middleware('throttle:'.config('portail.avis.throttle', '5,1'))
+    ->name('avis.store');
 
 /*
 |--------------------------------------------------------------------------

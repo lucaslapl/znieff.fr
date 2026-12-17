@@ -80,6 +80,15 @@ const jsonLd = JSON.stringify({
             </p>
         </div>
 
+        <div class="faq-cta avis">
+            <p>
+                <b>Vous êtes nombreux à utiliser le portail quotidiennement, votre avis est donc précieux.</b>
+                Une idée pour améliorer la navigation ou pour faciliter vos recherches ?
+                Fonctionnalité manquante, affichage peu clair, donnée à signaler…
+                <Link :href="route('avis.index')">Donnez votre avis !</Link>
+            </p>
+        </div>
+
         <p class="attribution">
             Données : INPN · MNHN (conditions de réutilisation affichées sur chaque fiche). Référentiels : IGN, INSEE, geo.api.gouv.fr.
         </p>

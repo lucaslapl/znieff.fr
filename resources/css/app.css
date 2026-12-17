@@ -163,6 +163,8 @@ h3 { font-size: 0.98rem; color: var(--vert); margin: 1.1rem 0 0.4rem; }
     padding: 0.85rem 1.25rem;
     font-size: 0.95rem;
 }
+/* Second encadré de l'accueil (avis), juste sous « Une question ? ». */
+.faq-cta.avis { margin-top: 0.75rem; }
 
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
 .stat { background: var(--blanc); border: 1px solid var(--bord); border-radius: 10px; padding: 0.9rem 1rem; text-align: center; }

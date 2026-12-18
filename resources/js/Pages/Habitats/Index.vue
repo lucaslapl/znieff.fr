@@ -7,7 +7,7 @@ import ListePager from '../../Components/ListePager.vue';
  * Liste des habitats HABREF v7.0 (MNHN) importés pour le périmètre :
  * recherche par libellé ou code, filtre par typologie. Pagination serveur.
  */
-defineProps({
+const props = defineProps({
     meta: { type: Object, required: true },
     typologies: { type: Object, required: true }, // { 7: 'EUNIS 2012', 8: 'HIC…', 22: 'CORINE…' }
     filtres: { type: Object, required: true }, // { q, type }
@@ -15,7 +15,7 @@ defineProps({
     pagination: { type: Object, required: true },
 });
 
-const optionsTypo = Object.entries(typologies).map(([code, nom]) => ({ code, nom }));
+const optionsTypo = Object.entries(props.typologies).map(([code, nom]) => ({ code, nom }));
 </script>
 
 <template>

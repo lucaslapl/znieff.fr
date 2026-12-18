@@ -290,6 +290,17 @@ final class Inpg
         // interne n'est pas repris), aucun attribut, aucun script.
         $autorise = '<p><br><em><i><strong><b><ul><ol><li><sub><sup><blockquote><h3><h4>';
         $nettoye = strip_tags($html, $autorise);
+        // strip_tags CONSERVE les attributs des balises autorisées
+        // (onclick, onmouseover, style…) : on les retire explicitement pour
+        // ne laisser que des balises nues — sinon du HTML actif partirait
+        // en v-html côté fiche (XSS stockée depuis la donnée importée).
+        // Les valeurs d'attributs quotées (y compris contenant « > ») sont
+        // absorbées par le motif avant réécriture en balise nue.
+        $nettoye = (string) preg_replace(
+            '/<([a-zA-Z][a-zA-Z0-9]*)((?:\s+[a-zA-Z_:][-a-zA-Z0-9_:.]*(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+))?)*)\s*\/?>/',
+            '<$1>',
+            $nettoye
+        );
         $nettoye = trim((string) preg_replace('/\s+/u', ' ', $nettoye));
 
         return $nettoye === '' ? null : $nettoye;

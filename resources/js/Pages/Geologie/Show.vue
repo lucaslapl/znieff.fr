@@ -1,6 +1,10 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+// route() dans un <script setup> : import explicite depuis le package Ziggy
+// (ZiggyVue n'injecte route() que dans les templates) — sinon
+// « route is not defined » au rendu de lienZonage, client comme SSR.
+import { route as ziggyRoute } from '../../../../vendor/tightenco/ziggy';
 import Layout from '../../Components/Layout.vue';
 import ListePager from '../../Components/ListePager.vue';
 import MiniCarte from '../../Components/MiniCarte.vue';
@@ -30,7 +34,7 @@ const page = usePage();
 const versionInpg = computed(() => page.props.site?.referentiels?.inpg?.version ?? '');
 const onlyCommunes = ['communes', 'nbCommunes', 'pagination'];
 
-const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? route('znieff.show', lien.id) : route('natura.show', lien.id)) : null);
+const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? ziggyRoute('znieff.show', lien.id) : ziggyRoute('natura.show', lien.id)) : null);
 </script>
 
 <template>

@@ -43,17 +43,22 @@ class PortailImportSqlCommand extends Command
             return self::FAILURE;
         }
 
+        $dryRun = (bool) $this->option('dry-run');
+
         if ($this->option('detach')) {
             $log = storage_path('logs/import-sql.log');
             // PHP_BINARY : le binaire qui exécute CETTE commande (8.4 en prod
             // via le toolkit) — jamais « php » du PATH, qui peut être une
             // vieille version système (8.1) et planter au platform_check.
+            // --dry-run est TRANSMIS à la commande enfant : un detach +
+            // dry-run ne doit jamais exécuter le moindre DELETE/INSERT.
             $cmd = sprintf(
-                'cd %s && nohup %s %s portail:import-sql %s >> %s 2>&1 &',
+                'cd %s && nohup %s %s portail:import-sql %s%s >> %s 2>&1 &',
                 escapeshellarg(base_path()),
                 escapeshellarg(PHP_BINARY),
                 escapeshellarg(base_path('artisan')),
                 escapeshellarg($fichier),
+                $dryRun ? ' --dry-run' : '',
                 escapeshellarg($log),
             );
             exec($cmd);
@@ -61,8 +66,6 @@ class PortailImportSqlCommand extends Command
 
             return self::SUCCESS;
         }
-
-        $dryRun = (bool) $this->option('dry-run');
         $flux = fopen($fichier, 'rb');
         if ($flux === false) {
             $this->error("Impossible d'ouvrir : {$fichier}");

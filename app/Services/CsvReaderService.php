@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Log;
 use League\Csv\Reader;
 
 /**
@@ -60,18 +61,32 @@ class CsvReaderService
         $header[0] = (string) preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]);
         $header = array_map(fn ($h) => trim((string) $h), $header);
 
+        $ignorees = 0;
         try {
             while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
                 if ($row === [null]) { // ligne vide
                     continue;
                 }
                 if (count($row) !== count($header)) {
+                    $ignorees++;
+
                     continue; // skip_records_with_error
                 }
                 yield array_change_key_case(array_combine($header, $row), CASE_LOWER);
             }
         } finally {
             fclose($handle);
+        }
+
+        // Lignes malformées jadis ignorées sans trace : or une ligne perdue
+        // dans RefSensibilite_18.csv est une sensibilité manquante, donc un
+        // taxon diffusable. On journalise le compte pour rendre ces pertes
+        // visibles (un import ne doit jamais dégrader le filtre en silence).
+        if ($ignorees > 0) {
+            Log::warning('CsvReaderService : lignes ignorées (largeur différente de l\'en-tête).', [
+                'fichier' => $file,
+                'lignes_ignorees' => $ignorees,
+            ]);
         }
     }
 
@@ -112,6 +127,7 @@ class CsvReaderService
         $header = array_map(fn ($h) => trim($h), $this->splitLine($lines[0], $delimiter));
 
         $out = [];
+        $ignorees = 0;
         $n = count($header);
         for ($i = 1, $c = count($lines); $i < $c; $i++) {
             $line = $lines[$i];
@@ -120,6 +136,8 @@ class CsvReaderService
             }
             $fields = $this->splitLine($line, $delimiter);
             if (count($fields) !== $n) {
+                $ignorees++;
+
                 continue;
             }
             $row = [];
@@ -127,6 +145,12 @@ class CsvReaderService
                 $row[$col] = $fields[$j] ?? '';
             }
             $out[] = $row;
+        }
+
+        if ($ignorees > 0) {
+            Log::warning('CsvReaderService : lignes ignorées (largeur différente de l\'en-tête).', [
+                'lignes_ignorees' => $ignorees,
+            ]);
         }
 
         return $out;

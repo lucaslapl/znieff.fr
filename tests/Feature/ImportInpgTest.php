@@ -106,6 +106,13 @@ class ImportInpgTest extends TestCase
         $this->assertStringNotContainsString('<script>', (string) $html);
         $this->assertStringNotContainsString('<a ', (string) $html);
         $this->assertStringContainsString('lien', (string) $html); // texte du lien conservé, balise retirée
+
+        // Attributs des balises AUTORISÉES : strip_tags les conserve, il
+        // faut les retirer explicitement (sinon XSS stockée via v-html).
+        $this->assertSame('<p>texte</p>', Inpg::htmlAutorise('<p onclick="alert(1)">texte</p>'));
+        $this->assertSame('<p>texte</p>', Inpg::htmlAutorise('<p class="a > b" style="color:red">texte</p>'));
+        $this->assertSame('<b>gras</b>', Inpg::htmlAutorise('<b onmouseover="alert(1)">gras</b>'));
+        $this->assertSame('<em>italique</em>', Inpg::htmlAutorise('<em title=\'info\'>italique</em>'));
     }
 
     public function test_journalise_et_idempotent(): void

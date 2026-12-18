@@ -144,12 +144,13 @@ class InpnImportService
     private function importZnieffCommunes(string $dir, array $ids, ?string $dept, ?callable $tick): array
     {
         $fichier = $dir.'/ZNIEFF/REF_COM.csv';
-        DB::table('zonage_communes')->delete();
+        // Vérification AVANT toute suppression : un fichier absent doit
+        // faire ÉCHOUER l'import, jamais vider le pivot silencieusement
+        // (toutes les fiches communales perdraient leurs ZNIEFF).
         if (! is_file($fichier)) {
-            Log::warning('REF_COM.csv absent : aucun rattachement ZNIEFF↔communes importé.', ['fichier' => $fichier]);
-
-            return ['nb' => 0, 'communes_manquantes' => 0];
+            throw new RuntimeException("REF_COM.csv introuvable : {$fichier} — import avorté pour préserver le rattachement ZNIEFF↔communes existant.");
         }
+        DB::table('zonage_communes')->delete();
 
         $perimetre = array_flip($ids);
         $queryCommunes = DB::table('communes');
@@ -223,12 +224,14 @@ class InpnImportService
     private function importZnieffEspeces(string $dir, array $idsPerimetre, ?callable $tick): int
     {
         $fichier = $dir.'/ZNIEFF/REF_ESPECE.csv';
-        DB::table('znieff_especes')->delete(); // rechargement intégral (idempotent)
+        // Vérification AVANT toute suppression : un fichier absent ou mal
+        // monté doit faire ÉCHOUER l'import, jamais vider znieff_especes —
+        // sans ces lignes, les flags `confidentielle` disparaissent et le
+        // filtre absolu de diffusion (App\Support\Especes) devient aveugle.
         if (! is_file($fichier)) {
-            Log::warning('REF_ESPECE.csv absent : aucune espèce ZNIEFF importée.', ['fichier' => $fichier]);
-
-            return 0;
+            throw new RuntimeException("REF_ESPECE.csv introuvable : {$fichier} — import avorté pour préserver les espèces et leurs flags de confidentialité.");
         }
+        DB::table('znieff_especes')->delete(); // rechargement intégral (idempotent)
 
         $perimetre = array_flip($idsPerimetre);
         // Repli : si NM_SFFZN est vide dans REF_ESPECE, retomber sur le
@@ -1247,42 +1250,50 @@ class InpnImportService
 
         $nbMtd = $this->importSensibiliteMtd($fichierMtd);
 
-        DB::table('sensibilite_especes')->delete(); // rechargement intégral (idempotent)
-        $chunk = [];
-        $nb = 0;
-        $taxons = [];
-        foreach ($this->csv->iterate($fichier, ',') as $rec) {
-            $cdRef = $this->intOuNull($rec['cd_ref'] ?? null);
-            if ($cdRef === null) {
-                continue;
-            }
-            $taxons[$cdRef] = true;
-            $chunk[] = [
-                'cd_nom' => $this->intOuNull($rec['cd_nom'] ?? null),
-                'cd_ref' => $cdRef,
-                'cd_sensibilite' => (int) ($this->intOuNull($rec['cd_sensibilite'] ?? null) ?? 0),
-                'duree' => $this->intOuNull($rec['duree'] ?? null),
-                'cd_dept' => $this->nonVide($this->utf8((string) ($rec['cd_dept'] ?? ''))),
-                'statut_biologique' => $this->intOuNull($rec['statut_biologique'] ?? null),
-                'comportement' => $this->intOuNull($rec['comportement'] ?? null),
-                'autre' => $this->nonVide($this->utf8((string) ($rec['autre'] ?? ''))),
-                'cd_sens_mtd' => $this->intOuNull($rec['cd_sens_mtd'] ?? null),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-            if (count($chunk) >= self::BATCH) {
-                DB::table('sensibilite_especes')->insert($chunk);
-                $nb += count($chunk);
-                $chunk = [];
-                if ($tick !== null) {
-                    $tick($nb);
+        // Rechargement TRANSACTIONNEL : une erreur en cours d'import (SQL,
+        // timeout, arrêt du processus) doit restaurer l'ancien référentiel
+        // complet par rollback — une table vide ou partielle ouvrirait le
+        // filtre de diffusion (des taxons sensibles seraient diffusés).
+        [$nb, $taxons] = DB::transaction(function () use ($fichier, $tick): array {
+            DB::table('sensibilite_especes')->delete(); // rechargement intégral (idempotent)
+            $chunk = [];
+            $nb = 0;
+            $taxons = [];
+            foreach ($this->csv->iterate($fichier, ',') as $rec) {
+                $cdRef = $this->intOuNull($rec['cd_ref'] ?? null);
+                if ($cdRef === null) {
+                    continue;
+                }
+                $taxons[$cdRef] = true;
+                $chunk[] = [
+                    'cd_nom' => $this->intOuNull($rec['cd_nom'] ?? null),
+                    'cd_ref' => $cdRef,
+                    'cd_sensibilite' => (int) ($this->intOuNull($rec['cd_sensibilite'] ?? null) ?? 0),
+                    'duree' => $this->intOuNull($rec['duree'] ?? null),
+                    'cd_dept' => $this->nonVide($this->utf8((string) ($rec['cd_dept'] ?? ''))),
+                    'statut_biologique' => $this->intOuNull($rec['statut_biologique'] ?? null),
+                    'comportement' => $this->intOuNull($rec['comportement'] ?? null),
+                    'autre' => $this->nonVide($this->utf8((string) ($rec['autre'] ?? ''))),
+                    'cd_sens_mtd' => $this->intOuNull($rec['cd_sens_mtd'] ?? null),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+                if (count($chunk) >= self::BATCH) {
+                    DB::table('sensibilite_especes')->insert($chunk);
+                    $nb += count($chunk);
+                    $chunk = [];
+                    if ($tick !== null) {
+                        $tick($nb);
+                    }
                 }
             }
-        }
-        if ($chunk !== []) {
-            DB::table('sensibilite_especes')->insert($chunk);
-            $nb += count($chunk);
-        }
+            if ($chunk !== []) {
+                DB::table('sensibilite_especes')->insert($chunk);
+                $nb += count($chunk);
+            }
+
+            return [$nb, $taxons];
+        });
 
         $this->registrer('sensibilite', $nb, $this->versionSensibilite($fichier));
 

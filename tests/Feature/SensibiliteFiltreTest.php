@@ -125,4 +125,64 @@ class SensibiliteFiltreTest extends TestCase
         // terme vide : rien
         $this->assertSame([], Especes::rechercheEspecesSensibles('', 10));
     }
+
+    public function test_fiche_natura_masque_les_taxons_sensibles_du_departement(): void
+    {
+        // Le site FR2300128 touche Louviers (dept 27) : Miniopterus (1308,
+        // sensible en 27) est masqué, Pluvialis (3161, sensible seulement
+        // en 28) reste visible — même règle départementale que les ZNIEFF.
+        $page = Especes::especesNaturaPagine('FR2300128', 1, 25);
+
+        $this->assertSame(1, $page['total']);
+        $this->assertSame(['A136'], array_column($page['items'], 'code_n2000'));
+
+        // Compteur communal : même filtre appliqué au comptage.
+        $compteurs = Especes::compteursCommune('27375');
+        $this->assertSame(['FR2300128' => 1], $compteurs['natura_especes']);
+    }
+
+    public function test_fiche_natura_masque_aussi_les_taxons_confidentiels(): void
+    {
+        // 999001 est flaggué `confidentielle` sur une ZNIEFF (graine) et n'a
+        // AUCUNE ligne de sensibilité ici : son exclusion ne peut venir que
+        // du filtre confidentiel — même cité par le FSD Natura, son nom ne
+        // sort jamais.
+        DB::table('natura_especes')->insert([
+            'site_code' => 'FR2300128', 'code_n2000' => '1321', 'cd_ref' => 999001,
+            'nom_scientifique' => 'Rhinolophus ferrumequinum', 'nom_vernaculaire' => null,
+            'taxgroup' => 'Mammifères', 'annexe_ii' => true, 'annexe_1' => false,
+            'prioritaire' => false, 'presences' => null,
+        ]);
+
+        $page = Especes::especesNaturaPagine('FR2300128', 1, 25);
+
+        // 1308 masqué par la sensibilité 27, 999001 par le flag confidentiel :
+        // seul Pluvialis (3161) reste.
+        $this->assertSame(1, $page['total']);
+        $this->assertSame(['A136'], array_column($page['items'], 'code_n2000'));
+        $this->assertStringNotContainsString('Rhinolophus', (string) json_encode($page['items']));
+    }
+
+    public function test_zone_sans_commune_applique_le_filtre_conservateur(): void
+    {
+        // Zone sans rattachement REF_COM (cas des ZNIEFF marines) :
+        // deptsZonage retourne null → toute sensibilité enregistrée masque
+        // le taxon, y compris départementale (et bloque la fiche PDF).
+        DB::table('zonages')->insert([
+            'id' => '230099999', 'famille' => 'z2', 'nom' => 'Zone marine test',
+            'num_regional' => null, 'id_parent' => null, 'superficie_ha' => 100.0,
+            'superficie_ref_ha' => null, 'date_crea' => null, 'date_modif_geo' => null,
+            'territoire' => 'metrop', 'volet' => 'MER', 'url_inpn' => null,
+        ]);
+        DB::table('znieff_especes')->insert([
+            'zonage_id' => '230099999', 'cd_ref' => 3161, 'nom_cite' => 'Pluvialis apricaria',
+            'groupe_taxo' => 'Oiseaux', 'determinante' => true, 'confidentielle' => false,
+        ]);
+
+        // 3161 n'est sensible qu'en 28 : sur une zone SANS département
+        // résolu, le filtre conservateur la masque quand même.
+        $page = Especes::especesZonagePagine('230099999', 1, 25);
+        $this->assertSame(0, $page['total']);
+        $this->assertTrue(Especes::zoneSensible('230099999'));
+    }
 }

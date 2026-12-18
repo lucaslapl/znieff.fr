@@ -147,12 +147,16 @@ final class Especes
     /**
      * Espèces des directives (Habitats annexe II / Oiseaux annexe I) d'un
      * site Natura 2000, paginées, triées par nom scientifique.
+     * Hors taxons sensibles (SINP v18, appréciée aux départements du site)
+     * et confidentiels : mêmes filtres absolus que les listes ZNIEFF, posés
+     * côté requête (liste ET compteur) dans naturaVisibles.
      *
      * @return array{total: int, page: int, derniere: int, items: array<int, array{code_n2000: string, nom_scientifique: ?string, nom_vernaculaire: ?string, taxgroup: ?string, annexe_ii: bool, annexe_1: bool, prioritaire: bool, presences: ?string}>}
      */
     public static function especesNaturaPagine(string $siteCode, int $page, int $parPage): array
     {
-        $query = DB::table('natura_especes')->where('site_code', $siteCode);
+        $query = self::naturaVisibles(self::deptsSiteNatura($siteCode))
+            ->where('site_code', $siteCode);
 
         return self::paginer($query, $page, $parPage, [
             'code_n2000', 'nom_scientifique', 'nom_vernaculaire', 'taxgroup',
@@ -201,9 +205,10 @@ final class Especes
 
     /**
      * Compteurs d'une commune (fiche commune) : nombre d'espèces
-     * déterminantes par ZNIEFF touchant la commune (hors confidentielles —
-     * filtre absolu, comptage compris) et nombres d'espèces / habitats par
-     * site Natura 2000.
+     * déterminantes par ZNIEFF touchant la commune et nombres d'espèces /
+     * habitats par site Natura 2000 — tous hors taxons sensibles SINP v18
+     * et confidentiels (filtres absolus posés côté requête, comptage
+     * compris, dans znieffVisibles / naturaVisibles).
      *
      * @return array{znieff: array<string, int>, natura_especes: array<string, int>, natura_habitats: array<string, int>}
      */
@@ -222,11 +227,11 @@ final class Especes
             ->map(fn ($n) => (int) $n)
             ->all();
 
-        $naturaEsp = DB::table('natura_especes as e')
-            ->join('natura_communes as p', 'p.site_code', '=', 'e.site_code')
+        $naturaEsp = self::naturaVisibles($depts)
+            ->join('natura_communes as p', 'p.site_code', '=', 'natura_especes.site_code')
             ->where('p.insee', $insee)
-            ->groupBy('e.site_code')
-            ->selectRaw('e.site_code AS sid, COUNT(DISTINCT e.code_n2000) AS n')
+            ->groupBy('natura_especes.site_code')
+            ->selectRaw('natura_especes.site_code AS sid, COUNT(DISTINCT natura_especes.code_n2000) AS n')
             ->pluck('n', 'sid')
             ->map(fn ($n) => (int) $n)
             ->all();
@@ -879,13 +884,54 @@ final class Especes
             ->whereNotExists(function ($q) use ($depts) {
                 $q->select(DB::raw(1))
                     ->from('sensibilite_especes as s')
-                    ->whereColumn('s.cd_ref', 'znieff_especes.cd_ref')
-                    ->where(function ($w) use ($depts) {
-                        $w->whereNull('s.cd_dept'); // pré-liste nationale
-                        if ($depts !== null) {
-                            $w->orWhereIn('s.cd_dept', $depts);
-                        }
+                    ->whereColumn('s.cd_ref', 'znieff_especes.cd_ref');
+                if ($depts !== null) {
+                    $q->where(function ($w) use ($depts) {
+                        $w->whereNull('s.cd_dept') // pré-liste nationale
+                            ->orWhereIn('s.cd_dept', $depts);
                     });
+                }
+                // $depts === null (zone sans commune connue) : aucune
+                // restriction de département → CONSERVATEUR, toute
+                // sensibilité enregistrée masque le taxon.
+            });
+    }
+
+    /**
+     * Requête de base sur les espèces Natura 2000 visibles : mêmes filtres
+     * absolus que znieffVisibles, posés côté requête (listes ET compteurs) :
+     *  - aucune ligne du référentiel de sensibilité SINP v18 pour ce taxon
+     *    (pré-liste nationale cd_dept null + cd_dept des départements du
+     *    site ; site sans commune connue → conservateur, toute sensibilité
+     *    masque) ;
+     *  - taxon jamais flaggué `confidentielle` dans znieff_especes, même
+     *    sur une autre zone (le nom ne sort jamais — même règle que
+     *    requeteVisibles et les espèces caractéristiques des habitats).
+     * Les lignes au cd_ref null (taxon non résolu TAXREF) ne peuvent pas
+     * être rapprochées du référentiel de sensibilité : elles passent.
+     *
+     * @param  array<int, string>|null  $depts  départements du site affiché
+     */
+    private static function naturaVisibles(?array $depts = null): Builder
+    {
+        return DB::table('natura_especes')
+            ->whereNotExists(function ($q) use ($depts) {
+                $q->select(DB::raw(1))
+                    ->from('sensibilite_especes as s')
+                    ->whereColumn('s.cd_ref', 'natura_especes.cd_ref');
+                if ($depts !== null) {
+                    $q->where(function ($w) use ($depts) {
+                        $w->whereNull('s.cd_dept') // pré-liste nationale
+                            ->orWhereIn('s.cd_dept', $depts);
+                    });
+                }
+                // $depts === null : conservateur, toute sensibilité masque.
+            })
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('znieff_especes as e')
+                    ->whereColumn('e.cd_ref', 'natura_especes.cd_ref')
+                    ->where('e.confidentielle', true);
             });
     }
 
@@ -911,13 +957,15 @@ final class Especes
                     ->orWhereExists(function ($q) use ($depts) {
                         $q->select(DB::raw(1))
                             ->from('sensibilite_especes as s')
-                            ->whereColumn('s.cd_ref', 'e.cd_ref')
-                            ->where(function ($w2) use ($depts) {
-                                $w2->whereNull('s.cd_dept'); // pré-liste nationale
-                                if ($depts !== null) {
-                                    $w2->orWhereIn('s.cd_dept', $depts);
-                                }
+                            ->whereColumn('s.cd_ref', 'e.cd_ref');
+                        if ($depts !== null) {
+                            $q->where(function ($w2) use ($depts) {
+                                $w2->whereNull('s.cd_dept') // pré-liste nationale
+                                    ->orWhereIn('s.cd_dept', $depts);
                             });
+                        }
+                        // $depts === null (zone sans commune connue) :
+                        // conservateur, toute sensibilité bloque le PDF.
                     });
             })
             ->exists();
@@ -936,6 +984,26 @@ final class Especes
         $depts = DB::table('zonage_communes as p')
             ->join('communes as c', 'c.insee', '=', 'p.insee')
             ->where('p.zonage_id', $zonageId)
+            ->distinct()
+            ->pluck('c.dept')
+            ->all();
+
+        return $depts === [] ? null : $depts;
+    }
+
+    /**
+     * Départements des communes traversées par un site Natura 2000 (pivot
+     * natura_communes → communes) : même logique que deptsZonage, pour
+     * apprécier la sensibilité d'un taxon au département du site affiché.
+     * Site sans commune connue : null (filtre conservateur).
+     *
+     * @return array<int, string>|null
+     */
+    private static function deptsSiteNatura(string $siteCode): ?array
+    {
+        $depts = DB::table('natura_communes as p')
+            ->join('communes as c', 'c.insee', '=', 'p.insee')
+            ->where('p.site_code', $siteCode)
             ->distinct()
             ->pluck('c.dept')
             ->all();

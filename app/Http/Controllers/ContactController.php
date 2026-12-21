@@ -42,10 +42,12 @@ class ContactController extends Controller
         try {
             Mail::send(new ContactMessage($request->donneesContact()));
         } catch (\Throwable $e) {
+            // RGPD (M16) : jamais de données du visiteur (e-mail, objet…)
+            // dans les logs — ils sont conservés sur le serveur, alors que
+            // la politique promet « aucune donnée conservée ». Seule
+            // l'exception technique est journalisée.
             Log::error('Formulaire de contact : échec de l\'envoi du courriel.', [
                 'exception' => $e,
-                'email' => $request->donneesContact()['email'],
-                'objet' => $request->donneesContact()['objet'],
             ]);
 
             return redirect()

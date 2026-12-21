@@ -44,9 +44,11 @@ class AvisController extends Controller
         try {
             Mail::send(new AvisMessage($request->donneesAvis()));
         } catch (\Throwable $e) {
+            // RGPD (M16) : jamais l'e-mail du visiteur dans les logs (ils
+            // sont conservés) ; le type d'avis est une énumération, sans
+            // donnée personnelle.
             Log::error('Formulaire d\'avis : échec de l\'envoi du courriel.', [
                 'exception' => $e,
-                'email' => $request->donneesAvis()['email'],
                 'type' => $request->donneesAvis()['type'],
             ]);
 

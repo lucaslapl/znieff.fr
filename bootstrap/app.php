@@ -37,6 +37,17 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // RGPD (M16) : une erreur de validation redirige avec l'input
+        // flashé (withInput) — or le driver de session par défaut est
+        // « database » : nom, e-mail, objet et message des formulaires
+        // publics /contact et /avis atterriraient dans la table
+        // `sessions`, alors que la politique de confidentialité promet
+        // « aucune donnée conservée ». Ces champs ne sont jamais flashés ;
+        // les pages Vue (useForm Inertia) conservent la saisie côté client
+        // et ne lisent de toute façon pas l'old input. Seuls ces deux
+        // formulaires POST existent dans l'application.
+        $exceptions->dontFlash(['nom', 'email', 'objet', 'message']);
+
         // Les routes /api/* rendent toujours du JSON (404, 429…), même
         // sans en-tête Accept: application/json.
         $exceptions->shouldRenderJsonWhen(

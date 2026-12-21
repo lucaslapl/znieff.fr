@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\ContactMessage;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -130,5 +131,48 @@ class ContactTest extends TestCase
 
         $this->post('/contact', $this->payloadValide())->assertStatus(429);
         Mail::assertSent(ContactMessage::class, 5);
+    }
+
+    /**
+     * RGPD (M16) : une erreur de validation redirige avec l'input flashé
+     * (withInput) — en production ce flash atterrit dans la table
+     * `sessions` (driver database). Les champs personnels ne doivent
+     * JAMAIS y être sérialisés (dontFlash dans bootstrap/app.php) ;
+     * les erreurs de validation, elles, restent flashées.
+     */
+    public function test_une_erreur_de_validation_ne_flashe_aucune_donnee_personnelle(): void
+    {
+        Mail::fake();
+
+        $reponse = $this->post('/contact', $this->payloadValide(['consentement' => false]));
+
+        $reponse->assertSessionHasErrors(['consentement']);
+        $reponse->assertSessionMissing('_old_input.nom');
+        $reponse->assertSessionMissing('_old_input.email');
+        $reponse->assertSessionMissing('_old_input.objet');
+        $reponse->assertSessionMissing('_old_input.message');
+    }
+
+    /**
+     * RGPD (M16) : en cas d'échec SMTP, l'e-mail (et l'objet) du visiteur
+     * ne doivent pas partir dans storage/logs/laravel.log — les logs sont
+     * conservés, la politique promet « aucune donnée conservée ». Seule
+     * l'exception technique est journalisée.
+     */
+    public function test_un_echec_denvoi_ne_logue_pas_les_donnees_du_visiteur(): void
+    {
+        Mail::shouldReceive('send')->once()->andThrow(new \RuntimeException('SMTP injoignable'));
+        // Attente stricte : un appel à Log::error dont le contexte
+        // contiendrait une donnée du visiteur ne correspondrait pas à
+        // cette attente et ferait échouer le test (Mockery).
+        Log::shouldReceive('error')->once()->with(
+            'Formulaire de contact : échec de l\'envoi du courriel.',
+            \Mockery::on(fn (array $contexte): bool => ! array_key_exists('email', $contexte)
+                && ! array_key_exists('objet', $contexte)
+                && ! array_key_exists('nom', $contexte)
+                && ! array_key_exists('message', $contexte)),
+        );
+
+        $this->post('/contact', $this->payloadValide());
     }
 }

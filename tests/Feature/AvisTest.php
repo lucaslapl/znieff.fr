@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\AvisMessage;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -169,5 +170,43 @@ class AvisTest extends TestCase
 
         $this->post('/avis', $this->payloadValide())->assertStatus(429);
         Mail::assertSent(AvisMessage::class, 5);
+    }
+
+    /**
+     * RGPD (M16) : une erreur de validation redirige avec l'input flashé
+     * (withInput) — en production ce flash atterrit dans la table
+     * `sessions` (driver database). Le message et l'e-mail (même
+     * facultatif) ne doivent JAMAIS y être sérialisés (dontFlash dans
+     * bootstrap/app.php) ; les erreurs de validation restent flashées.
+     */
+    public function test_une_erreur_de_validation_ne_flashe_aucune_donnee_personnelle(): void
+    {
+        Mail::fake();
+
+        $reponse = $this->post('/avis', $this->payloadValide(['consentement' => false]));
+
+        $reponse->assertSessionHasErrors(['consentement']);
+        $reponse->assertSessionMissing('_old_input.message');
+        $reponse->assertSessionMissing('_old_input.email');
+    }
+
+    /**
+     * RGPD (M16) : en cas d'échec SMTP, l'e-mail du visiteur ne doit pas
+     * partir dans storage/logs/laravel.log (logs conservés, politique
+     * « aucune donnée conservée »).
+     */
+    public function test_un_echec_denvoi_ne_logue_pas_l_email_du_visiteur(): void
+    {
+        Mail::shouldReceive('send')->once()->andThrow(new \RuntimeException('SMTP injoignable'));
+        // Attente stricte : un appel à Log::error dont le contexte
+        // contiendrait l'e-mail du visiteur ne correspondrait pas à
+        // cette attente et ferait échouer le test (Mockery).
+        Log::shouldReceive('error')->once()->with(
+            'Formulaire d\'avis : échec de l\'envoi du courriel.',
+            \Mockery::on(fn (array $contexte): bool => ! array_key_exists('email', $contexte)
+                && ! array_key_exists('message', $contexte)),
+        );
+
+        $this->post('/avis', $this->payloadValide());
     }
 }

@@ -271,7 +271,12 @@ le dépôt). Aucun transfert de fichier manuel en shell.
    précalculées, exports GeoJSON les relisent).
 5. `php artisan config:clear && php artisan route:clear && php artisan view:clear && php artisan optimize`
 6. `.env` production : `APP_URL=https://znieff.fr`, `APP_ENV=production`,
-   base MySQL du mutualisé.
+   base MySQL du mutualisé, **`SESSION_DRIVER=file`** (ou `cookie`) — RGPD :
+   avec le driver `database`, tout ce qui est flashé en session atterrit
+   dans la table `sessions`. Les champs personnels des formulaires /contact
+   et /avis ne sont plus flashés (`dontFlash` dans `bootstrap/app.php`, M16),
+   mais un driver hors base est une défense en profondeur recommandée vu la
+   politique « aucune donnée conservée » affichée sur ces pages.
 7. **SSR (SEO — titles, descriptions, contenu rendus)** : lancer
    `node bootstrap/ssr/ssr.js` en service (SSR_PORT dédié sur 127.0.0.1 —
    le défaut 13714 est partagé par toutes les apps Inertia du serveur) puis

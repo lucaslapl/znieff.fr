@@ -98,8 +98,9 @@ class GeologieFicheTest extends TestCase
         $reponse->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Communes/Show')
             ->where('nbInpg', 1)
-            ->where('inpg.0.id', 'NAQ0004')
-            ->where('inpg.0.nom', "Mines d'or gauloises du Tindeix")
+            ->where('inpg.items.0.id', 'NAQ0004')
+            ->where('inpg.items.0.nom', "Mines d'or gauloises du Tindeix")
+            ->where('inpg.pagination.total', 1)
         );
     }
 

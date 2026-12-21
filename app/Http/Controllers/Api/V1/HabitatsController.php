@@ -31,9 +31,11 @@ class HabitatsController extends Controller
         $typo = is_string($typoBrut) && isset(Habitats::TYPO_LABEL[(int) $typoBrut]) ? (int) $typoBrut : null;
 
         /** @var LengthAwarePaginator<object> $pages */
-        $pages = Habitats::requeteIndex($q !== '' ? $q : null, $typo)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'type' => $typo], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            Habitats::requeteIndex($q !== '' ? $q : null, $typo),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'type' => $typo], fn ($v) => $v !== null && $v !== '')
+        );
 
         return $this->json([
             'items' => array_map(fn (object $h): array => Habitats::ligneIndex($h) + [

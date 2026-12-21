@@ -253,18 +253,55 @@ final class Inpg
      */
     public static function sitesCommune(string $insee): array
     {
+        return self::sitesCommuneQuery($insee)
+            ->get(['inpg_sites.id', 'inpg_sites.identifiant_metier', 'inpg_sites.nom', 'p.surface_ha', 'p.part_commune'])
+            ->map(fn ($r) => self::ligneSiteCommune($r))
+            ->all();
+    }
+
+    /**
+     * M8 : version paginée de {@see sitesCommune()} (fiche commune).
+     *
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{id: string, identifiant_metier: string, nom: string, surface_ha: ?float, part_commune: ?float}>}
+     */
+    public static function sitesCommunePagine(string $insee, int $page, int $parPage): array
+    {
+        $total = (int) self::sitesVisibles()
+            ->join('inpg_communes as p', 'p.site_id', '=', 'inpg_sites.id')
+            ->where('p.insee', $insee)
+            ->count();
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $items = self::sitesCommuneQuery($insee)
+            ->forPage($page, $parPage)
+            ->get(['inpg_sites.id', 'inpg_sites.identifiant_metier', 'inpg_sites.nom', 'p.surface_ha', 'p.part_commune'])
+            ->map(fn ($r) => self::ligneSiteCommune($r))
+            ->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
+    }
+
+    /** Requête des sites INPG publics d'une commune (base des variantes simple et paginée). */
+    private static function sitesCommuneQuery(string $insee): Builder
+    {
         return self::sitesVisibles()
             ->join('inpg_communes as p', 'p.site_id', '=', 'inpg_sites.id')
             ->where('p.insee', $insee)
             ->orderByDesc('p.surface_ha')
-            ->get(['inpg_sites.id', 'inpg_sites.identifiant_metier', 'inpg_sites.nom', 'p.surface_ha', 'p.part_commune'])
-            ->map(fn ($r) => [
-                'id' => (string) $r->id,
-                'identifiant_metier' => (string) $r->identifiant_metier,
-                'nom' => (string) $r->nom,
-                'surface_ha' => $r->surface_ha !== null ? (float) $r->surface_ha : null,
-                'part_commune' => $r->part_commune !== null ? (float) $r->part_commune : null,
-            ])->all();
+            ->orderBy('inpg_sites.identifiant_metier');
+    }
+
+    /** @return array{id: string, identifiant_metier: string, nom: string, surface_ha: ?float, part_commune: ?float} */
+    private static function ligneSiteCommune(\stdClass $r): array
+    {
+        return [
+            'id' => (string) $r->id,
+            'identifiant_metier' => (string) $r->identifiant_metier,
+            'nom' => (string) $r->nom,
+            'surface_ha' => $r->surface_ha !== null ? (float) $r->surface_ha : null,
+            'part_commune' => $r->part_commune !== null ? (float) $r->part_commune : null,
+        ];
     }
 
     /** Nombre de sites INPG publics d'une commune (compteur, filtre ici). */

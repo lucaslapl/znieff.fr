@@ -32,20 +32,22 @@ class OrganismeController extends Controller
         $domaine = is_string($domaine) && in_array($domaine, self::DOMAINES, true) ? $domaine : null;
 
         /** @var LengthAwarePaginator<object> $pages */
-        $pages = DB::table('organismes')
-            ->when($q !== '', function ($w) use ($q) {
-                // Insensible à la casse, portable Postgres/SQLite (tests) :
-                // LOWER(...) LIKE, jamais « ilike » (inconnu de SQLite).
-                $like = '%'.mb_strtolower($q).'%';
-                $w->where(function ($w2) use ($like) {
-                    $w2->whereRaw('LOWER(libelle_court) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(libelle_long) LIKE ?', [$like]);
-                });
-            })
-            ->when($domaine !== null, fn ($w) => $w->where('domaines', 'like', '%'.$domaine.'%'))
-            ->orderBy('libelle_court')
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'domaine' => $domaine], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            DB::table('organismes')
+                ->when($q !== '', function ($w) use ($q) {
+                    // Insensible à la casse, portable Postgres/SQLite (tests) :
+                    // LOWER(...) LIKE, jamais « ilike » (inconnu de SQLite).
+                    $like = '%'.mb_strtolower($q).'%';
+                    $w->where(function ($w2) use ($like) {
+                        $w2->whereRaw('LOWER(libelle_court) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(libelle_long) LIKE ?', [$like]);
+                    });
+                })
+                ->when($domaine !== null, fn ($w) => $w->where('domaines', 'like', '%'.$domaine.'%'))
+                ->orderBy('libelle_court'),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'domaine' => $domaine], fn ($v) => $v !== null && $v !== '')
+        );
 
         $meta = sprintf(
             'Organismes adhérents au Système d\'Information sur la Nature et les Paysages (SINP, INPN) : %d producteurs de données — recherche par libellé, filtre par domaine.',

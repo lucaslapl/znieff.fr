@@ -37,9 +37,11 @@ class AireProtegeeController extends Controller
         }
 
         /** @var LengthAwarePaginator<AireProtegee> $pages */
-        $pages = $this->requete($q, $dept, $type)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            $this->requete($q, $dept, $type),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== '')
+        );
 
         // Types de désignation présents dans le référentiel (10 en France), pour le filtre.
         $apTypes = AireProtegee::query()

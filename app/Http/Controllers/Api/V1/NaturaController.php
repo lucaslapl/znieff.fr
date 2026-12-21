@@ -37,9 +37,11 @@ class NaturaController extends Controller
         $type = is_string($typeBrut) && in_array(strtolower($typeBrut), ['sic', 'zps'], true) ? strtolower($typeBrut) : null;
 
         /** @var LengthAwarePaginator<NaturaSite> $pages */
-        $pages = $this->requete($q, $dept, $type)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            $this->requete($q, $dept, $type),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== '')
+        );
 
         return $this->json([
             'items' => array_map(fn (NaturaSite $s) => $this->ligne($s), $pages->items()),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Commune;
+use App\Models\CommuneCommune;
 use App\Support\Chapeaux;
 use App\Support\Croisements;
 use App\Support\Especes;
@@ -12,6 +13,7 @@ use App\Support\Recherche;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -42,9 +44,11 @@ class CommuneController extends Controller
         }
 
         /** @var LengthAwarePaginator<Commune> $pages */
-        $pages = $this->requete($q, $dept)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            $this->requete($q, $dept),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept], fn ($v) => $v !== null && $v !== '')
+        );
 
         $meta = sprintf(
             'Communes de France%s : %d communes, avec leurs ZNIEFF, sites Natura 2000 et aires protégées — recherche par nom, code INSEE ou code postal.',
@@ -71,16 +75,21 @@ class CommuneController extends Controller
      * Fiche d'une commune — toutes les communes de France en ont une,
      * y compris sans aucun zonage (leur fiche le dit explicitement,
      * jamais de page vide). Aucun calcul spatial : pivots précalculés.
+     *
+     * M8 : chaque liste (zonages, Natura, aires, INPG, voisines) est
+     * paginée côté serveur — jamais la liste complète dans les props.
      */
-    public function show(string $slug): Response
+    public function show(Request $request, string $slug): Response
     {
         $commune = Commune::query()->where('slug', $slug)->firstOrFail();
 
-        $zonages = Croisements::zonagesCommune($commune->insee);
-        $natura = Croisements::naturaCommune($commune->insee);
-        $aires = Croisements::airesCommune($commune->insee);
-        $inpg = Inpg::sitesCommune($commune->insee); // sites publics uniquement (filtre Inpg)
-        $voisines = $commune->voisinesAvecDistance();
+        $parPage = 25;
+        $zonages = Croisements::zonagesCommunePagine($commune->insee, $this->page($request, 'page_zonages'), $parPage);
+        $natura = Croisements::naturaCommunePagine($commune->insee, $this->page($request, 'page_natura'), $parPage);
+        $aires = Croisements::airesCommunePagine($commune->insee, $this->page($request, 'page_aires'), $parPage);
+        $inpg = Inpg::sitesCommunePagine($commune->insee, $this->page($request, 'page_inpg'), $parPage);
+        $voisines = $this->voisinesPaginees($commune, $this->page($request, 'page_voisines'), 30);
+
         // Compteurs d'espèces déterminantes (hors confidentielles — filtre
         // absolu dans App\Support\Especes) par zonage, et espèces/habitats
         // par site Natura 2000.
@@ -91,9 +100,9 @@ class CommuneController extends Controller
             'Commune de %s (%s) : %d ZNIEFF, %d site(s) Natura 2000, %d aire(s) protégée(s) recensé(s) par l\'INPN sur le territoire communal.',
             $commune->nom,
             $commune->dept,
-            count($zonages),
-            count($natura),
-            count($aires),
+            $zonages['total'],
+            $natura['total'],
+            $aires['total'],
         );
 
         return Inertia::render('Communes/Show', [
@@ -111,49 +120,107 @@ class CommuneController extends Controller
                 'has_abc' => (bool) $commune->has_abc,
                 'geojson' => '/geo/communes/'.$commune->insee.'.geojson',
             ],
-            'zonages' => array_map(fn (array $z) => [
-                'id' => $z['id'],
-                'famille' => $z['famille'],
-                'badge' => $z['famille'] === 'z1' ? 'znieff1' : 'znieff2',
-                'nom' => $z['nom'],
-                'num_regional' => $z['num_regional'],
-                'superficie_ha' => Chapeaux::ha($z['superficie_ha']),
-                'nb_especes' => (int) ($compteurs['znieff'][$z['id']] ?? 0),
-            ], $zonages),
-            'natura' => array_map(fn (array $s) => [
-                'code' => $s['code'],
-                'type' => strtoupper($s['type']),
-                'nom' => $s['nom'],
-                'superficie_ha' => Chapeaux::ha($s['superficie_ha']),
-                'surface_ha' => Chapeaux::ha($s['surface_ha']),
-                'part_commune' => Chapeaux::pct($s['part_commune']),
-                'nb_especes' => (int) ($compteurs['natura_especes'][$s['code']] ?? 0),
-                'nb_habitats' => (int) ($compteurs['natura_habitats'][$s['code']] ?? 0),
-            ], $natura),
-            'aires' => array_map(fn (array $a) => [
-                'id' => $a['id'],
-                'type_nom' => $a['type_nom'] ?? $a['type_code'],
-                'nom' => $a['nom'],
-                'superficie_ha' => Chapeaux::ha($a['superficie_ha']),
-                'surface_ha' => Chapeaux::ha($a['surface_ha']),
-                'part_commune' => Chapeaux::pct($a['part_commune']),
-            ], $aires),
-            'inpg' => array_map(fn (array $s) => [
-                'id' => $s['identifiant_metier'],
-                'nom' => $s['nom'],
-                'surface_ha' => $s['surface_ha'] !== null ? Chapeaux::ha($s['surface_ha']) : null,
-                'part_commune' => $s['part_commune'] !== null ? Chapeaux::pct($s['part_commune']) : null,
-            ], $inpg),
-            'voisines' => $voisines->map(fn (array $v) => [
-                'slug' => (string) $v['commune']->slug,
-                'nom' => (string) $v['commune']->nom,
-                'distance_m' => (int) $v['distance_m'],
-            ])->all(),
-            'nbZonages' => count($zonages),
-            'nbNatura' => count($natura),
-            'nbAires' => count($aires),
-            'nbInpg' => count($inpg),
+            'zonages' => [
+                'items' => array_map(fn (array $z) => [
+                    'id' => $z['id'],
+                    'famille' => $z['famille'],
+                    'badge' => $z['famille'] === 'z1' ? 'znieff1' : 'znieff2',
+                    'nom' => $z['nom'],
+                    'num_regional' => $z['num_regional'],
+                    'superficie_ha' => Chapeaux::ha($z['superficie_ha']),
+                    'nb_especes' => (int) ($compteurs['znieff'][$z['id']] ?? 0),
+                ], $zonages['items']),
+                'pagination' => $this->paginationFiche('commune.show', ['slug' => $commune->slug], $zonages['page'], $parPage, $zonages['total'], 'page_zonages'),
+            ],
+            'natura' => [
+                'items' => array_map(fn (array $s) => [
+                    'code' => $s['code'],
+                    'type' => strtoupper($s['type']),
+                    'nom' => $s['nom'],
+                    'superficie_ha' => Chapeaux::ha($s['superficie_ha']),
+                    'surface_ha' => Chapeaux::ha($s['surface_ha']),
+                    'part_commune' => Chapeaux::pct($s['part_commune']),
+                    'nb_especes' => (int) ($compteurs['natura_especes'][$s['code']] ?? 0),
+                    'nb_habitats' => (int) ($compteurs['natura_habitats'][$s['code']] ?? 0),
+                ], $natura['items']),
+                'pagination' => $this->paginationFiche('commune.show', ['slug' => $commune->slug], $natura['page'], $parPage, $natura['total'], 'page_natura'),
+            ],
+            'aires' => [
+                'items' => array_map(fn (array $a) => [
+                    'id' => $a['id'],
+                    'type_nom' => $a['type_nom'] ?? $a['type_code'],
+                    'nom' => $a['nom'],
+                    'superficie_ha' => Chapeaux::ha($a['superficie_ha']),
+                    'surface_ha' => Chapeaux::ha($a['surface_ha']),
+                    'part_commune' => Chapeaux::pct($a['part_commune']),
+                ], $aires['items']),
+                'pagination' => $this->paginationFiche('commune.show', ['slug' => $commune->slug], $aires['page'], $parPage, $aires['total'], 'page_aires'),
+            ],
+            'inpg' => [
+                'items' => array_map(fn (array $s) => [
+                    'id' => $s['identifiant_metier'],
+                    'nom' => $s['nom'],
+                    'surface_ha' => $s['surface_ha'] !== null ? Chapeaux::ha($s['surface_ha']) : null,
+                    'part_commune' => $s['part_commune'] !== null ? Chapeaux::pct($s['part_commune']) : null,
+                ], $inpg['items']),
+                'pagination' => $this->paginationFiche('commune.show', ['slug' => $commune->slug], $inpg['page'], $parPage, $inpg['total'], 'page_inpg'),
+            ],
+            'voisines' => [
+                'items' => $voisines['items'],
+                'pagination' => $this->paginationFiche('commune.show', ['slug' => $commune->slug], $voisines['page'], 30, $voisines['total'], 'page_voisines'),
+            ],
+            'nbZonages' => $zonages['total'],
+            'nbNatura' => $natura['total'],
+            'nbAires' => $aires['total'],
+            'nbInpg' => $inpg['total'],
         ]);
+    }
+
+    /**
+     * M8 : voisines paginées (la méthode du modèle charge tout en mémoire).
+     *
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{slug: string, nom: string, distance_m: int}>}
+     */
+    private function voisinesPaginees(Commune $commune, int $page, int $parPage): array
+    {
+        $total = (int) CommuneCommune::query()
+            ->where(fn ($q) => $q->where('insee_a', $commune->insee)->orWhere('insee_b', $commune->insee))
+            ->count();
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $paires = CommuneCommune::query()
+            ->where(fn ($q) => $q->where('insee_a', $commune->insee)->orWhere('insee_b', $commune->insee))
+            ->orderBy('distance_m')
+            ->orderBy('insee_a')
+            ->orderBy('insee_b')
+            ->forPage($page, $parPage)
+            ->get();
+
+        $autresInsee = $paires->map(fn ($p) => $p->insee_a === $commune->insee ? $p->insee_b : $p->insee_a)->unique()->values();
+        /** @var Collection<string, Commune> $communes */
+        $communes = Commune::query()->whereIn('insee', $autresInsee->all())->get()->keyBy('insee');
+
+        $items = $paires->map(function ($p) use ($communes, $commune) {
+            $autreInsee = $p->insee_a === $commune->insee ? $p->insee_b : $p->insee_a;
+            $autre = $communes->get($autreInsee);
+
+            return [
+                'slug' => $autre !== null ? (string) $autre->slug : '',
+                'nom' => $autre !== null ? (string) $autre->nom : '',
+                'distance_m' => (int) $p->distance_m,
+            ];
+        })->filter(fn (array $v) => $v['slug'] !== '')->values()->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
+    }
+
+    /**
+     * Page demandée pour une sous-liste de fiche (?page_xxx=), bornée à ≥ 1.
+     */
+    private function page(Request $request, string $cle): int
+    {
+        return max(1, (int) $request->query($cle, '1'));
     }
 
     // ------------------------------------------------------------------

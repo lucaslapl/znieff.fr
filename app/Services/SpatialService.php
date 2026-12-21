@@ -370,21 +370,54 @@ class SpatialService
      * Paires de communes voisines (≤ rayon config) sur centroïdes en
      * Lambert-93 : centroïdes déjà matérialisés et indexés, paires
      * normalisées (insee_a < insee_b).
+     *
+     * M6 : avec $dept (refresh partiel --dept), seules les paires touchant
+     * le département sont supprimées et reconstruites — les paires hors
+     * département sont préservées. Les centroïdes des communes voisines
+     * hors département sont lus dans la table `communes` (lat/lng déjà à
+     * jour par upsertDepuisTemp, appelé avant dans CommunesService).
      */
-    public function pairesVoisines(): int
+    public function pairesVoisines(?string $dept = null): int
     {
         $rayon = (int) config('portail.voisines.rayon_m');
 
         DB::statement('CREATE INDEX IF NOT EXISTS portail_tmp_communes_center_idx ON portail_tmp_communes USING GIST (center)');
         DB::statement('ANALYZE portail_tmp_communes');
 
-        DB::table('commune_communes')->delete();
-        DB::statement(
-            'INSERT INTO commune_communes (insee_a, insee_b, distance_m)'
-            .' SELECT c1.insee, c2.insee, ROUND(ST_Distance(c1.center, c2.center))::int'
-            .' FROM portail_tmp_communes c1'
-            ." JOIN portail_tmp_communes c2 ON c1.insee < c2.insee AND ST_DWithin(c1.center, c2.center, {$rayon})"
-        );
+        if ($dept === null) {
+            // Refresh complet : reconstruction intégrale.
+            DB::table('commune_communes')->delete();
+            DB::statement(
+                'INSERT INTO commune_communes (insee_a, insee_b, distance_m)'
+                .' SELECT c1.insee, c2.insee, ROUND(ST_Distance(c1.center, c2.center))::int'
+                .' FROM portail_tmp_communes c1'
+                ." JOIN portail_tmp_communes c2 ON c1.insee < c2.insee AND ST_DWithin(c1.center, c2.center, {$rayon})"
+            );
+        } else {
+            // Refresh partiel : ne supprimer que les paires touchant le dept.
+            $like = $dept.'%';
+            DB::table('commune_communes')
+                ->where('insee_a', 'like', $like)
+                ->orWhere('insee_b', 'like', $like)
+                ->delete();
+
+            // Reconstruire les paires du dept en croisant le staging (communes
+            // du dept, centroïdes PostGIS frais) avec toutes les communes en
+            // base (lat/lng → géométries), pour retrouver aussi les voisines
+            // inter-départementales. LEAST/GREATEST normalise la paire ;
+            // ON CONFLICT absorbe les doublons intra-dept (vus des deux côtés).
+            DB::statement(
+                'INSERT INTO commune_communes (insee_a, insee_b, distance_m)'
+                .' SELECT LEAST(c1.insee, c2.insee), GREATEST(c1.insee, c2.insee),'
+                .' ROUND(ST_Distance(c1.center, c2.center))::int'
+                .' FROM portail_tmp_communes c1'
+                .' JOIN ('
+                .'   SELECT insee, ST_Transform(ST_SetSRID(ST_MakePoint(lng, lat), 4326), 2154) AS center'
+                .'   FROM communes WHERE lat IS NOT NULL AND lng IS NOT NULL'
+                ." ) c2 ON c1.insee <> c2.insee AND ST_DWithin(c1.center, c2.center, {$rayon})"
+                .' ON CONFLICT (insee_a, insee_b) DO NOTHING'
+            );
+        }
 
         return (int) DB::scalar('SELECT COUNT(*) FROM commune_communes');
     }

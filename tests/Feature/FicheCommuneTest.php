@@ -40,22 +40,26 @@ class FicheCommuneTest extends TestCase
             ->where('nbZonages', 2)
             ->where('nbNatura', 1)
             ->where('nbAires', 1)
+            // M8 : listes paginées — structure {items, pagination}
             // tri façon Observatoire des ABC : ZNIEFF I avant II, puis nom
-            ->where('zonages.0.id', '230030467')
-            ->where('zonages.0.badge', 'znieff1')
+            ->where('zonages.items.0.id', '230030467')
+            ->where('zonages.items.0.badge', 'znieff1')
             // compteur d'espèces déterminantes (hors confidentielles) par zonage
-            ->where('zonages.0.nb_especes', 1)
-            ->where('zonages.1.id', '230009093')
-            ->where('zonages.1.badge', 'znieff2')
-            ->where('zonages.1.nb_especes', 2)
-            ->where('natura.0.code', 'FR2300128')
-            ->where('natura.0.nb_especes', 2)
-            ->where('natura.0.nb_habitats', 2)
-            ->where('aires.0.id', 'FR3800583')
+            ->where('zonages.items.0.nb_especes', 1)
+            ->where('zonages.items.1.id', '230009093')
+            ->where('zonages.items.1.badge', 'znieff2')
+            ->where('zonages.items.1.nb_especes', 2)
+            ->where('zonages.pagination.total', 2)
+            ->where('natura.items.0.code', 'FR2300128')
+            ->where('natura.items.0.nb_especes', 2)
+            ->where('natura.items.0.nb_habitats', 2)
+            ->where('natura.pagination.total', 1)
+            ->where('aires.items.0.id', 'FR3800583')
+            ->where('aires.pagination.total', 1)
             // voisines : Acquigny à 4 200 m
-            ->has('voisines', 1)
-            ->where('voisines.0.slug', 'acquigny')
-            ->where('voisines.0.distance_m', 4200)
+            ->has('voisines.items', 1)
+            ->where('voisines.items.0.slug', 'acquigny')
+            ->where('voisines.items.0.distance_m', 4200)
             ->where('meta.canonical', route('commune.show', 'louviers'))
         );
     }
@@ -71,10 +75,11 @@ class FicheCommuneTest extends TestCase
             ->where('nbZonages', 0)
             ->where('nbNatura', 0)
             ->where('nbAires', 0)
-            ->where('zonages', [])
-            ->where('natura', [])
-            ->where('aires', [])
-            ->where('voisines', [])
+            ->where('zonages.items', [])
+            ->where('zonages.pagination.total', 0)
+            ->where('natura.items', [])
+            ->where('aires.items', [])
+            ->where('voisines.items', [])
         );
     }
 

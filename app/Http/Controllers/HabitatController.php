@@ -35,9 +35,11 @@ class HabitatController extends Controller
         $typo = is_string($typoBrut) && isset(Habitats::TYPO_LABEL[(int) $typoBrut]) ? (int) $typoBrut : null;
 
         /** @var LengthAwarePaginator<object> $pages */
-        $pages = Habitats::requeteIndex($q !== '' ? $q : null, $typo)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'type' => $typo], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            Habitats::requeteIndex($q !== '' ? $q : null, $typo),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'type' => $typo], fn ($v) => $v !== null && $v !== '')
+        );
 
         $meta = sprintf(
             'Référentiel national des habitats HABREF (MNHN)%s : %d unités — recherche par libellé ou par code.',

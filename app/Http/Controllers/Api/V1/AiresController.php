@@ -36,9 +36,11 @@ class AiresController extends Controller
         $type = $type !== '' ? strtoupper($type) : null;
 
         /** @var LengthAwarePaginator<AireProtegee> $pages */
-        $pages = $this->requete($q, $dept, $type)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            $this->requete($q, $dept, $type),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== '')
+        );
 
         return $this->json([
             'items' => array_map(fn (AireProtegee $a) => $this->ligne($a), $pages->items()),

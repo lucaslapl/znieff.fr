@@ -39,9 +39,11 @@ class ZonagesController extends Controller
         $type = $request->query('type') === 'z1' || $request->query('type') === 'z2' ? (string) $request->query('type') : null;
 
         /** @var LengthAwarePaginator<Zonage> $pages */
-        $pages = $this->requete($q, $dept, $type)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            $this->requete($q, $dept, $type),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== '')
+        );
 
         return $this->json([
             'items' => array_map(fn (Zonage $z) => $this->ligne($z), $pages->items()),

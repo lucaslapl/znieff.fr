@@ -32,10 +32,11 @@ class GeologieController extends Controller
         $q = Recherche::terme($request->query('q'));
 
         /** @var LengthAwarePaginator<object> $pages */
-        $pages = Inpg::requeteIndex($q, $dept)
-            ->orderBy('nom')
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            Inpg::requeteIndex($q, $dept)->orderBy('nom'),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept], fn ($v) => $v !== null && $v !== '')
+        );
 
         $meta = sprintf(
             'Sites de l\'inventaire national du patrimoine géologique (INPG, INPN/MNHN)%s : %d sites avec leurs communes et leurs intérêts géologiques.',

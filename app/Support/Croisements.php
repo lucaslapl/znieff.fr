@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,19 +24,31 @@ final class Croisements
      */
     public static function zonagesCommune(string $insee): array
     {
-        return DB::table('zonage_communes as p')
-            ->join('zonages as z', 'z.id', '=', 'p.zonage_id')
-            ->where('p.insee', $insee)
-            ->orderBy('z.famille')
-            ->orderBy('z.nom')
+        return self::zonagesCommuneQuery($insee)
             ->get(['z.id', 'z.famille', 'z.nom', 'z.num_regional', 'z.superficie_ha'])
-            ->map(fn ($r) => [
-                'id' => (string) $r->id,
-                'famille' => (string) $r->famille,
-                'nom' => (string) $r->nom,
-                'num_regional' => $r->num_regional !== null ? (string) $r->num_regional : null,
-                'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
-            ])->all();
+            ->map(fn ($r) => self::ligneZonageCommune($r))
+            ->all();
+    }
+
+    /**
+     * M8 : version paginée de {@see zonagesCommune()} (fiche commune web
+     * et API) — la liste complète n'est jamais envoyée dans les props.
+     *
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{id: string, famille: string, nom: string, num_regional: ?string, superficie_ha: ?float}>}
+     */
+    public static function zonagesCommunePagine(string $insee, int $page, int $parPage): array
+    {
+        $total = (int) DB::table('zonage_communes')->where('insee', $insee)->count();
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $items = self::zonagesCommuneQuery($insee)
+            ->forPage($page, $parPage)
+            ->get(['z.id', 'z.famille', 'z.nom', 'z.num_regional', 'z.superficie_ha'])
+            ->map(fn ($r) => self::ligneZonageCommune($r))
+            ->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
     }
 
     /**
@@ -47,23 +58,30 @@ final class Croisements
      */
     public static function naturaCommune(string $insee): array
     {
-        return self::rows(
-            'natura_communes as p',
-            'natura_sites as z',
-            'z.code',
-            'p.site_code',
-            $insee,
-            ['z.code', 'z.type', 'z.nom', 'z.superficie_ha'],
-            'p.part_commune'
-        )->map(fn ($r) => [
-            'code' => (string) $r->code,
-            'type' => (string) $r->type,
-            'nom' => (string) $r->nom,
-            'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
-            'surface_ha' => (float) $r->p_surface_ha,
-            'part_zonage' => (float) $r->part_zonage,
-            'part_commune' => (float) $r->part_commune,
-        ])->all();
+        return self::naturaCommuneQuery($insee)
+            ->get()
+            ->map(fn ($r) => self::ligneNaturaCommune($r))
+            ->all();
+    }
+
+    /**
+     * M8 : version paginée de {@see naturaCommune()}.
+     *
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{code: string, type: string, nom: string, superficie_ha: ?float, surface_ha: float, part_zonage: float, part_commune: float}>}
+     */
+    public static function naturaCommunePagine(string $insee, int $page, int $parPage): array
+    {
+        $total = (int) DB::table('natura_communes')->where('insee', $insee)->count();
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $items = self::naturaCommuneQuery($insee)
+            ->forPage($page, $parPage)
+            ->get()
+            ->map(fn ($r) => self::ligneNaturaCommune($r))
+            ->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
     }
 
     /**
@@ -73,24 +91,30 @@ final class Croisements
      */
     public static function airesCommune(string $insee): array
     {
-        return self::rows(
-            'ap_communes as p',
-            'aires_protegees as z',
-            'z.id',
-            'p.ap_id',
-            $insee,
-            ['z.id', 'z.type_code', 'z.type_nom', 'z.nom', 'z.superficie_ha'],
-            'p.part_commune'
-        )->map(fn ($r) => [
-            'id' => (string) $r->id,
-            'type_code' => (string) $r->type_code,
-            'type_nom' => $r->type_nom !== null && $r->type_nom !== '' ? (string) $r->type_nom : null,
-            'nom' => (string) $r->nom,
-            'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
-            'surface_ha' => (float) $r->p_surface_ha,
-            'part_zonage' => (float) $r->part_zonage,
-            'part_commune' => (float) $r->part_commune,
-        ])->all();
+        return self::airesCommuneQuery($insee)
+            ->get()
+            ->map(fn ($r) => self::ligneAireCommune($r))
+            ->all();
+    }
+
+    /**
+     * M8 : version paginée de {@see airesCommune()}.
+     *
+     * @return array{total: int, page: int, derniere: int, items: array<int, array{id: string, type_code: string, type_nom: ?string, nom: string, superficie_ha: ?float, surface_ha: float, part_zonage: float, part_commune: float}>}
+     */
+    public static function airesCommunePagine(string $insee, int $page, int $parPage): array
+    {
+        $total = (int) DB::table('ap_communes')->where('insee', $insee)->count();
+        $derniere = max(1, (int) ceil($total / $parPage));
+        $page = min(max(1, $page), $derniere);
+
+        $items = self::airesCommuneQuery($insee)
+            ->forPage($page, $parPage)
+            ->get()
+            ->map(fn ($r) => self::ligneAireCommune($r))
+            ->all();
+
+        return ['total' => $total, 'page' => $page, 'derniere' => $derniere, 'items' => $items];
     }
 
     /**
@@ -269,24 +293,88 @@ final class Croisements
     // Interne
     // ------------------------------------------------------------------
 
-    /**
-     * Lignes d'un pivot (côté commune), joined à la table des zonages,
-     * triées par colonne décroissante.
-     *
-     * @param  array<int, string>  $colonnes
-     * @return Collection<int, \stdClass>
-     */
-    private static function rows(string $pivot, string $table, string $idCol, string $pivotIdCol, string $insee, array $colonnes, string $tri)
+    /** Requête des zonages ZNIEFF d'une commune (base des variantes simple et paginée). */
+    private static function zonagesCommuneQuery(string $insee): Builder
     {
-        return DB::table($pivot)
-            ->join($table, $idCol, '=', $pivotIdCol)
+        return DB::table('zonage_communes as p')
+            ->join('zonages as z', 'z.id', '=', 'p.zonage_id')
             ->where('p.insee', $insee)
-            ->orderByDesc($tri)
-            ->get(array_merge($colonnes, [
+            ->orderBy('z.famille')
+            ->orderBy('z.nom')
+            ->orderBy('z.id');
+    }
+
+    /** @return array{id: string, famille: string, nom: string, num_regional: ?string, superficie_ha: ?float} */
+    private static function ligneZonageCommune(\stdClass $r): array
+    {
+        return [
+            'id' => (string) $r->id,
+            'famille' => (string) $r->famille,
+            'nom' => (string) $r->nom,
+            'num_regional' => $r->num_regional !== null ? (string) $r->num_regional : null,
+            'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
+        ];
+    }
+
+    /** Requête des sites Natura 2000 d'une commune (base des variantes simple et paginée). */
+    private static function naturaCommuneQuery(string $insee): Builder
+    {
+        return DB::table('natura_communes as p')
+            ->join('natura_sites as z', 'z.code', '=', 'p.site_code')
+            ->where('p.insee', $insee)
+            ->orderByDesc('p.part_commune')
+            ->orderBy('z.code')
+            ->select([
+                'z.code', 'z.type', 'z.nom', 'z.superficie_ha',
                 DB::raw('p.surface_ha as p_surface_ha'),
                 'p.part_zonage',
                 'p.part_commune',
-            ]));
+            ]);
+    }
+
+    /** @return array{code: string, type: string, nom: string, superficie_ha: ?float, surface_ha: float, part_zonage: float, part_commune: float} */
+    private static function ligneNaturaCommune(\stdClass $r): array
+    {
+        return [
+            'code' => (string) $r->code,
+            'type' => (string) $r->type,
+            'nom' => (string) $r->nom,
+            'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
+            'surface_ha' => (float) $r->p_surface_ha,
+            'part_zonage' => (float) $r->part_zonage,
+            'part_commune' => (float) $r->part_commune,
+        ];
+    }
+
+    /** Requête des aires protégées d'une commune (base des variantes simple et paginée). */
+    private static function airesCommuneQuery(string $insee): Builder
+    {
+        return DB::table('ap_communes as p')
+            ->join('aires_protegees as z', 'z.id', '=', 'p.ap_id')
+            ->where('p.insee', $insee)
+            ->orderByDesc('p.part_commune')
+            ->orderBy('z.id')
+            ->select([
+                'z.id', 'z.type_code', 'z.type_nom', 'z.nom', 'z.superficie_ha',
+                DB::raw('p.surface_ha as p_surface_ha'),
+                'p.part_zonage',
+                'p.part_commune',
+            ]);
+    }
+
+    /** @return array{id: string, type_code: string, type_nom: ?string, nom: string, superficie_ha: ?float, surface_ha: float, part_zonage: float, part_commune: float} */
+    private static function ligneAireCommune(\stdClass $r): array
+    {
+        return [
+            'id' => (string) $r->id,
+            'type_code' => (string) $r->type_code,
+            'type_nom' => $r->type_nom !== null && $r->type_nom !== '' ? (string) $r->type_nom : null,
+            'nom' => (string) $r->nom,
+            'superficie_ha' => $r->superficie_ha !== null ? (float) $r->superficie_ha : null,
+            'surface_ha' => (float) $r->p_surface_ha,
+            'part_zonage' => (float) $r->part_zonage,
+            'part_commune' => (float) $r->part_commune,
+        ];
     }
 
     /**

@@ -34,9 +34,11 @@ class CommunesController extends Controller
         $q = Recherche::terme($request->query('q'));
 
         /** @var LengthAwarePaginator<Commune> $pages */
-        $pages = $this->requete($q, $dept)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            $this->requete($q, $dept),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept], fn ($v) => $v !== null && $v !== '')
+        );
 
         return $this->json([
             'items' => array_map(fn (Commune $c) => $this->ligne($c), $pages->items()),
@@ -49,9 +51,16 @@ class CommunesController extends Controller
      * protégées la touchant (surfaces et parts précalculées), compteurs
      * d'espèces déterminantes visibles.
      *
+     * M8 : chaque liste est paginée (?page_zonages=, ?page_natura=,
+     * ?page_aires=) — jamais la liste complète dans la réponse JSON.
+     *
      * @urlParam insee string required Code INSEE de la commune. Example: 27375
+     *
+     * @queryParam page_zonages int Page des zonages ZNIEFF. Example: 1
+     * @queryParam page_natura int Page des sites Natura 2000. Example: 1
+     * @queryParam page_aires int Page des aires protégées. Example: 1
      */
-    public function show(string $insee): JsonResponse
+    public function show(Request $request, string $insee): JsonResponse
     {
         /** @var Commune|null $commune */
         $commune = Commune::query()->where('insee', $insee)->first();
@@ -60,6 +69,11 @@ class CommunesController extends Controller
         }
 
         $compteurs = Especes::compteursCommune($commune->insee);
+        $parPage = self::PAR_PAGE;
+
+        $zonages = Croisements::zonagesCommunePagine($commune->insee, $this->page($request, 'page_zonages'), $parPage);
+        $natura = Croisements::naturaCommunePagine($commune->insee, $this->page($request, 'page_natura'), $parPage);
+        $aires = Croisements::airesCommunePagine($commune->insee, $this->page($request, 'page_aires'), $parPage);
 
         return $this->json([
             'commune' => [
@@ -78,18 +92,27 @@ class CommunesController extends Controller
                 'url_inpn' => config('portail.urls.commune_inpn').$commune->insee,
                 'geojson' => '/geo/communes/'.$commune->insee.'.geojson',
             ],
-            'zonages' => array_map(fn (array $z) => $z + [
-                'nb_especes' => (int) ($compteurs['znieff'][$z['id']] ?? 0),
-                'url' => route('znieff.show', $z['id']),
-            ], Croisements::zonagesCommune($commune->insee)),
-            'natura' => array_map(fn (array $s) => $s + [
-                'nb_especes' => (int) ($compteurs['natura_especes'][$s['code']] ?? 0),
-                'nb_habitats' => (int) ($compteurs['natura_habitats'][$s['code']] ?? 0),
-                'url' => route('natura.show', $s['code']),
-            ], Croisements::naturaCommune($commune->insee)),
-            'aires' => array_map(fn (array $a) => $a + [
-                'url' => route('ap.show', $a['id']),
-            ], Croisements::airesCommune($commune->insee)),
+            'zonages' => [
+                'items' => array_map(fn (array $z) => $z + [
+                    'nb_especes' => (int) ($compteurs['znieff'][$z['id']] ?? 0),
+                    'url' => route('znieff.show', $z['id']),
+                ], $zonages['items']),
+                'pagination' => $this->blocPagination($zonages),
+            ],
+            'natura' => [
+                'items' => array_map(fn (array $s) => $s + [
+                    'nb_especes' => (int) ($compteurs['natura_especes'][$s['code']] ?? 0),
+                    'nb_habitats' => (int) ($compteurs['natura_habitats'][$s['code']] ?? 0),
+                    'url' => route('natura.show', $s['code']),
+                ], $natura['items']),
+                'pagination' => $this->blocPagination($natura),
+            ],
+            'aires' => [
+                'items' => array_map(fn (array $a) => $a + [
+                    'url' => route('ap.show', $a['id']),
+                ], $aires['items']),
+                'pagination' => $this->blocPagination($aires),
+            ],
             'nb_sites_geologie' => Inpg::compteurCommune($commune->insee),
         ]);
     }
@@ -140,6 +163,22 @@ class CommunesController extends Controller
             'nb_ap' => (int) $c->nb_ap,
             'has_abc' => (bool) $c->has_abc,
             'url' => route('commune.show', $c->slug),
+        ];
+    }
+
+    /**
+     * Bloc de pagination d'une sous-liste de fiche (contrat total/page/derniere).
+     *
+     * @param  array{total: int, page: int, derniere: int, items: array<int, mixed>}  $p
+     * @return array{total: int, page: int, par_page: int, derniere: int}
+     */
+    private function blocPagination(array $p): array
+    {
+        return [
+            'total' => $p['total'],
+            'page' => $p['page'],
+            'par_page' => self::PAR_PAGE,
+            'derniere' => $p['derniere'],
         ];
     }
 }

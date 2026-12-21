@@ -47,7 +47,7 @@ class CommunesService
         if ($this->spatial->disponible()) {
             $temp = $this->spatial->construireCommunesTemp($dept, $tick);
             $this->upsertDepuisTemp();
-            $voisines = $this->spatial->pairesVoisines();
+            $voisines = $this->spatial->pairesVoisines($dept);
         } else {
             // Mode dégradé (tests sans PostGIS) : attributs seuls, pas de
             // superficies calculées, centroïdes ni voisines.

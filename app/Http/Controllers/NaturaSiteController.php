@@ -41,9 +41,11 @@ class NaturaSiteController extends Controller
         }
 
         /** @var LengthAwarePaginator<NaturaSite> $pages */
-        $pages = $this->requete($q, $dept, $type)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            $this->requete($q, $dept, $type),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== '')
+        );
 
         $meta = sprintf(
             'Sites Natura 2000 (SIC/ZPS) du référentiel INPN%s : %d sites avec leurs superficies et leurs communes — recherche par code ou par nom.',

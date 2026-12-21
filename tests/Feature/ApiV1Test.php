@@ -105,20 +105,24 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.commune.insee', '27375')
             ->assertJsonPath('data.commune.nom', 'Louviers')
             ->assertJsonPath('data.commune.has_abc', true)
-            ->assertJsonCount(2, 'data.zonages')
+            // M8 : listes paginées — structure {items, pagination}
+            ->assertJsonCount(2, 'data.zonages.items')
+            ->assertJsonPath('data.zonages.pagination.total', 2)
             // tri façon Observatoire des ABC : ZNIEFF I avant II
-            ->assertJsonPath('data.zonages.0.id', '230030467')
+            ->assertJsonPath('data.zonages.items.0.id', '230030467')
             // 60400 (Triton crêté) est en sensibilité SINP nationale ici : exclue du compteur
-            ->assertJsonPath('data.zonages.0.nb_especes', 0)
-            ->assertJsonPath('data.zonages.1.id', '230009093')
+            ->assertJsonPath('data.zonages.items.0.nb_especes', 0)
+            ->assertJsonPath('data.zonages.items.1.id', '230009093')
             // 2 espèces déterminantes visibles (999001 confidentielle exclue du compteur)
-            ->assertJsonPath('data.zonages.1.nb_especes', 2)
-            ->assertJsonCount(1, 'data.natura')
-            ->assertJsonPath('data.natura.0.code', 'FR2300128')
-            ->assertJsonPath('data.natura.0.nb_especes', 2)
-            ->assertJsonPath('data.natura.0.nb_habitats', 2)
-            ->assertJsonCount(1, 'data.aires')
-            ->assertJsonPath('data.aires.0.id', 'FR3800583');
+            ->assertJsonPath('data.zonages.items.1.nb_especes', 2)
+            ->assertJsonCount(1, 'data.natura.items')
+            ->assertJsonPath('data.natura.pagination.total', 1)
+            ->assertJsonPath('data.natura.items.0.code', 'FR2300128')
+            ->assertJsonPath('data.natura.items.0.nb_especes', 2)
+            ->assertJsonPath('data.natura.items.0.nb_habitats', 2)
+            ->assertJsonCount(1, 'data.aires.items')
+            ->assertJsonPath('data.aires.pagination.total', 1)
+            ->assertJsonPath('data.aires.items.0.id', 'FR3800583');
     }
 
     public function test_commune_inconnue_renvoie_404_json(): void

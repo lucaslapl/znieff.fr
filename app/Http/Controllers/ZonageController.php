@@ -41,9 +41,11 @@ class ZonageController extends Controller
         }
 
         /** @var LengthAwarePaginator<Zonage> $pages */
-        $pages = $this->requete($q, $dept, $type)
-            ->paginate(self::PAR_PAGE)
-            ->appends(array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== ''));
+        $pages = $this->paginateBornee(
+            $this->requete($q, $dept, $type),
+            self::PAR_PAGE,
+            array_filter(['q' => $q, 'dept' => $dept, 'type' => $type], fn ($v) => $v !== null && $v !== '')
+        );
 
         $meta = sprintf(
             'Zonages ZNIEFF (types I et II) du référentiel INPN%s : %d zonages avec leurs superficies et leurs communes — recherche par identifiant ou par nom.',

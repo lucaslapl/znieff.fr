@@ -115,4 +115,40 @@ class SqlPortableExportTest extends TestCase
 
         app(SqlPortableService::class)->dump(storage_path('framework/testing/bad.sql'), 'oracle');
     }
+
+    /**
+     * M12 : MySQL interprète les backslashes dans les littéraux ('\n',
+     * '\t', \'…) par défaut — ils doivent être doublés dans le dump
+     * mysql, sinon une valeur terminant par '\' échappera le quote
+     * fermant et corrompra l'import. PostgreSQL
+     * (standard_conforming_strings = on) les traite comme littéraux :
+     * pas de doublement côté pgsql.
+     */
+    public function test_echappe_les_backslashes_pour_mysql_pas_pour_pgsql(): void
+    {
+        DB::table('communes')->insert([
+            ['insee' => '27375', 'slug' => 'louviers', 'nom' => 'Chemin C:\temp\fichier', 'dept' => '27'],
+            ['insee' => '27003', 'slug' => 'acquigny', 'nom' => 'Fin\\', 'dept' => '27'],
+        ]);
+
+        $out = storage_path('framework/testing/backslash-test.sql');
+        @unlink($out);
+
+        app(SqlPortableService::class)->dump($out, 'mysql');
+        $mysql = (string) file_get_contents($out);
+
+        // Chaque \ littéral devient \\ dans le littéral SQL mysql…
+        $this->assertStringContainsString("'Chemin C:\\\\temp\\\\fichier'", $mysql);
+        // …y compris en fin de valeur : le quote fermant n'est pas échappé.
+        $this->assertStringContainsString("'Fin\\\\'", $mysql);
+
+        app(SqlPortableService::class)->dump($out, 'pgsql');
+        $pgsql = (string) file_get_contents($out);
+
+        // Côté pgsql, les backslashes restent littéraux (non doublés).
+        $this->assertStringContainsString("'Chemin C:\\temp\\fichier'", $pgsql);
+        $this->assertStringContainsString("'Fin\\'", $pgsql);
+
+        unlink($out);
+    }
 }

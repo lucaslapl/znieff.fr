@@ -111,7 +111,7 @@ class SqlPortableService
 
         // FK auto-référente : les liens ZNIEFF I → ZNIEFF II sont posés en
         // second passage (pas de FK deferrable en MySQL).
-        $counts['zonages.id_parent'] = $this->dumpParents($handle);
+        $counts['zonages.id_parent'] = $this->dumpParents($handle, $driver);
 
         if ($driver === 'mysql') {
             fwrite($handle, "SET FOREIGN_KEY_CHECKS = 1;\n");
@@ -154,12 +154,12 @@ class SqlPortableService
         return $count;
     }
 
-    private function dumpParents($handle): int
+    private function dumpParents($handle, string $driver): int
     {
         $count = 0;
         foreach (DB::table('zonages')->whereNotNull('id_parent')->select(['id', 'id_parent'])->cursor() as $row) {
-            fwrite($handle, 'UPDATE zonages SET id_parent = '.$this->sqlValue($row->id_parent, 'mysql')
-                .' WHERE id = '.$this->sqlValue($row->id, 'mysql').";\n");
+            fwrite($handle, 'UPDATE zonages SET id_parent = '.$this->sqlValue($row->id_parent, $driver)
+                .' WHERE id = '.$this->sqlValue($row->id, $driver).";\n");
             $count++;
         }
         if ($count > 0) {
@@ -198,6 +198,17 @@ class SqlPortableService
             return $driver === 'mysql' ? '0' : 'false';
         }
 
-        return "'".str_replace("'", "''", (string) $v)."'";
+        // M12 : MySQL interprète les backslashes dans les littéraux
+        // ('\n', '\t', \'…) par défaut — ils sont doublés pour le pilote
+        // mysql, AVANT le doublement des quotes. Sans ça, une valeur
+        // terminant par '\' échappera le quote fermant et corrompra
+        // l'import. PostgreSQL (standard_conforming_strings = on) traite
+        // les backslashes comme littéraux : rien à changer côté pgsql.
+        $texte = (string) $v;
+        if ($driver === 'mysql') {
+            $texte = str_replace('\\', '\\\\', $texte);
+        }
+
+        return "'".str_replace("'", "''", $texte)."'";
     }
 }

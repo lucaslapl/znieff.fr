@@ -94,8 +94,8 @@ class PortailImportSqlCommand extends Command
                 $instruction = substr($tampon, 0, $pos);
                 $tampon = substr($tampon, $pos + 2);
                 $offset = 0;
-                $instruction = trim($instruction);
-                if ($instruction === '' || str_starts_with($instruction, '--') || str_starts_with($instruction, '/*')) {
+                $instruction = $this->retirerCommentaires(trim($instruction));
+                if ($instruction === '') {
                     continue;
                 }
                 $nb++;
@@ -112,8 +112,8 @@ class PortailImportSqlCommand extends Command
         fclose($flux);
 
         // Dernière instruction éventuelle (fin de fichier sans « ;\n »).
-        $reste = trim($tampon);
-        if ($reste !== '' && ! str_starts_with($reste, '--')) {
+        $reste = $this->retirerCommentaires(trim($tampon));
+        if ($reste !== '') {
             $nb++;
             if (! $dryRun) {
                 DB::unprepared($reste);
@@ -126,5 +126,35 @@ class PortailImportSqlCommand extends Command
         ApiCache::invalidate();
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Retire les commentaires en TÊTE d'instruction (M14) : le dump
+     * commence par « -- Export… » suivi de SET NAMES / client_encoding —
+     * sans ce retrait, le test « commence par -- » skipperait
+     * l'instruction ENTIÈRE, y compris le SET qui suit le commentaire,
+     * et l'import se ferait avec un encodage dégradé. Seuls les
+     * commentaires de tête sont retirés : un « -- » en fin d'instruction
+     * SQL est laissé tel quel (commentaire de fin de ligne valable).
+     */
+    private function retirerCommentaires(string $instruction): string
+    {
+        while ($instruction !== '') {
+            if (str_starts_with($instruction, '--')) {
+                $fin = strpos($instruction, "\n");
+                $instruction = $fin === false ? '' : ltrim(substr($instruction, $fin + 1));
+
+                continue;
+            }
+            if (str_starts_with($instruction, '/*')) {
+                $fin = strpos($instruction, '*/');
+                $instruction = $fin === false ? '' : ltrim(substr($instruction, $fin + 2));
+
+                continue;
+            }
+            break;
+        }
+
+        return $instruction;
     }
 }

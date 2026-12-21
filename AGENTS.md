@@ -60,10 +60,13 @@ puis exportées en SQL portable + GeoJSON statiques.
     (encore plus fin : `--filter <méthode>`).
   - Style : `./vendor/bin/pint <fichiers touchés>` (jamais sur tout le dépôt).
   - Analyse : `./vendor/bin/phpstan analyse <fichiers touchés> --no-progress`.
-  - La suite complète (`php artisan test` sans filtre + `pint --test` global)
-    ne se lance **qu'avant une mise en prod**, pas à chaque commit : la CI
-    GitHub Actions (`.github/workflows/ci.yml`) la joue de toute façon à
-    chaque push (PHPUnit complet, tests JS, Pint global, PHPStan complet).
+  - **Jamais de suite complète en local — même avant une mise en prod** :
+    la CI GitHub Actions (`.github/workflows/ci.yml`) joue à chaque push
+    PHPUnit complet, tests JS, Pint global et PHPStan complet. On s'y fie
+    pour la validation globale (y compris avant un déploiement en
+    production) : en local, uniquement les vérifications des fichiers
+    touchés ci-dessus. Si la CI est rouge après un push, corriger puis
+    re-pousser — ne pas rejouer la suite complète en local.
   - Les erreurs PHPStan « memory limit » ne sont pas des échecs : relancer
     avec `--memory-limit=1G`.
 
@@ -241,6 +244,9 @@ docker compose exec app php artisan portail:export-sql --driver=pgsql   # storag
   (`${{ runner.os }}` de la clé cache composer), c'est en revanche valide.
 
 ## Tests
+
+Commandes de référence. **Ne pas lancer la suite complète en local** (voir
+« Vérifications ») : la CI GitHub les joue à chaque push.
 
 ```bash
 docker compose run --rm app php artisan test   # PHPUnit (SQLite mémoire)

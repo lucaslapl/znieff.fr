@@ -497,7 +497,48 @@ final class Especes
         $terme = '%'.$q.'%';
         $termeMin = '%'.mb_strtolower($q).'%';
 
+        // Candidats d'abord (UNION dédoublonné), puis filtres de
+        // sensibilité sur ce petit ensemble. Avec des EXISTS corrélés sur
+        // taxons_ref, PostgreSQL pouvait balayer les citations ZNIEFF pour
+        // chaque taxon ; sur le référentiel France entière, c'était le
+        // principal coût de l'autocomplétion. Les clauses de nom sont
+        // strictement les mêmes qu'avant, et les filtres absolus restent
+        // posés côté requête sur les candidats retenus.
+        $parNom = DB::table('taxons_ref as t')
+            ->where(function ($w) use ($terme, $termeMin) {
+                self::likeInsensible($w, 't.nom_valide', $terme, $termeMin);
+            })
+            ->select('t.cd_ref');
+
+        $parNatura = DB::table('natura_especes as n')
+            ->whereNotNull('n.cd_ref')
+            ->where(function ($w) use ($terme, $termeMin) {
+                self::likeInsensible($w, 'n.nom_vernaculaire', $terme, $termeMin);
+                self::likeInsensible($w, 'n.nom_scientifique', $terme, $termeMin);
+            })
+            ->select('n.cd_ref');
+
+        $parZnieff = DB::table('znieff_especes as e')
+            ->where('e.confidentielle', false)
+            ->where(function ($w) use ($terme, $termeMin) {
+                self::likeInsensible($w, 'e.nom_vernaculaire', $terme, $termeMin);
+            })
+            ->select('e.cd_ref');
+
+        $candidats = $parNom->union($parNatura)->union($parZnieff);
+
+        // Un cd_ref numérique est une correspondance exacte à part entière,
+        // comme dans la requête précédente (et pas seulement un LIKE).
+        if (ctype_digit($q)) {
+            $candidats->union(
+                DB::table('taxons_ref as t')
+                    ->where('t.cd_ref', (int) $q)
+                    ->select('t.cd_ref')
+            );
+        }
+
         $query = DB::table('taxons_ref as t')
+            ->whereIn('t.cd_ref', $candidats)
             ->whereExists(function ($q2) {
                 $q2->select(DB::raw(1))
                     ->from('sensibilite_especes as s')
@@ -508,35 +549,6 @@ final class Especes
                     ->from('znieff_especes as e')
                     ->whereColumn('e.cd_ref', 't.cd_ref')
                     ->where('e.confidentielle', true);
-            })
-            ->where(function ($w) use ($q, $terme, $termeMin) {
-                if (ctype_digit($q)) {
-                    $w->where('t.cd_ref', (int) $q);
-                }
-                // NB : likeInsensible pose where()->orWhereRaw() — le
-                // envelopper dans un orWhere(...) pour ne pas transformer
-                // le where cd_ref ci-dessus en AND (précédence AND/OR).
-                $w->orWhere(function ($w2) use ($terme, $termeMin) {
-                    self::likeInsensible($w2, 't.nom_valide', $terme, $termeMin);
-                });
-                $w->orWhereExists(function ($q2) use ($terme, $termeMin) {
-                    $q2->select(DB::raw(1))
-                        ->from('natura_especes as n')
-                        ->whereColumn('n.cd_ref', 't.cd_ref')
-                        ->where(function ($w2) use ($terme, $termeMin) {
-                            self::likeInsensible($w2, 'n.nom_vernaculaire', $terme, $termeMin);
-                            self::likeInsensible($w2, 'n.nom_scientifique', $terme, $termeMin);
-                        });
-                });
-                $w->orWhereExists(function ($q2) use ($terme, $termeMin) {
-                    $q2->select(DB::raw(1))
-                        ->from('znieff_especes as e')
-                        ->whereColumn('e.cd_ref', 't.cd_ref')
-                        ->where('e.confidentielle', false)
-                        ->where(function ($w2) use ($terme, $termeMin) {
-                            self::likeInsensible($w2, 'e.nom_vernaculaire', $terme, $termeMin);
-                        });
-                });
             });
 
         self::ordreCommencePar($query, 't.nom_valide', $q);

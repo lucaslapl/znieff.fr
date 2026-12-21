@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Commune;
 use App\Models\Zonage;
-use App\Support\Croisements;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,7 +25,10 @@ class CarteController extends Controller
     {
         $dept = null;
         $region = null;
-        $territoire = (string) $request->query('territoire', '');
+        $territoire = $request->query('territoire', '');
+        if (! is_string($territoire)) {
+            abort(404); // ?territoire[]=… : paramètre tableau — requête malformée, jamais un 500
+        }
         if ($territoire !== '') {
             if (str_starts_with($territoire, 'dept-')) {
                 $dept = strtoupper(substr($territoire, 5));
@@ -35,8 +38,13 @@ class CarteController extends Controller
                 abort(404);
             }
         } else {
-            $dept = $request->query('dept') !== null ? strtoupper((string) $request->query('dept')) : null;
-            $region = $request->query('region') !== null ? strtoupper((string) $request->query('region')) : null;
+            $deptQuery = $request->query('dept');
+            $regionQuery = $request->query('region');
+            if (($deptQuery !== null && ! is_string($deptQuery)) || ($regionQuery !== null && ! is_string($regionQuery))) {
+                abort(404); // ?dept[]=… / ?region[]=… : paramètres tableau
+            }
+            $dept = $deptQuery !== null ? strtoupper($deptQuery) : null;
+            $region = $regionQuery !== null ? strtoupper($regionQuery) : null;
         }
         if ($dept !== null && $region !== null) {
             abort(404); // un seul territoire à la fois
@@ -57,10 +65,15 @@ class CarteController extends Controller
     }
 
     /**
-     * Cadrage sur un zonage : /carte/znieff/{id} — le département (et
-     * donc les surcouches) est résolu par la commune la plus touchée du
-     * croisement précalculé. L'ancien numéro régional est accepté et
-     * redirigé en 301 (cohérence avec /znieff/num/{num}).
+     * Cadrage sur un zonage : /carte/znieff/{id}. Le pivot REF_COM ne
+     * portant que des clés (pas de surface), « la commune la plus
+     * touchée » n'est pas calculable : le département de cadrage
+     * (sélecteur et titre) est celui de la commune la plus PEUPLÉE de la
+     * zone (égalité → plus petit code INSEE, déterministe), et les
+     * surcouches de TOUS ses départements sont chargées (une ZNIEFF
+     * interdépartementale ne perd pas sa moitié hors du dept de cadrage).
+     * L'ancien numéro régional est accepté et redirigé en 301 (cohérence
+     * avec /znieff/num/{num}).
      */
     public function znieff(string $id): Response|RedirectResponse
     {
@@ -74,16 +87,35 @@ class CarteController extends Controller
 
             return redirect()->to(route('carte.znieff', $parNumero->id), 301);
         }
-        $communes = Croisements::communesZonage($zonage->id);
-        if ($communes === []) {
+        $communes = DB::table('zonage_communes as p')
+            ->join('communes as c', 'c.insee', '=', 'p.insee')
+            ->where('p.zonage_id', $zonage->id)
+            ->get(['c.insee', 'c.dept', 'c.population']);
+        if ($communes->isEmpty()) {
             abort(404, 'Aucun croisement communal pour ce zonage.');
         }
-        $dept = (string) $communes[0]['dept'];
+
+        // Département de cadrage : commune la plus peuplée (égalité →
+        // plus petit code INSEE). Surcouches : tous les départements de
+        // la zone, triés.
+        $cadrage = null;
+        foreach ($communes as $commune) {
+            if ($cadrage === null
+                || (int) $commune->population > (int) $cadrage->population
+                || ((int) $commune->population === (int) $cadrage->population
+                    && strcmp((string) $commune->insee, (string) $cadrage->insee) < 0)) {
+                $cadrage = $commune;
+            }
+        }
+        $dept = (string) $cadrage->dept;
+        $deptsActifs = $communes->pluck('dept')
+            ->map(fn ($d) => (string) $d)
+            ->unique()->sort()->values()->all();
 
         $props = $this->props(
             $dept,
             null,
-            [$dept],
+            $deptsActifs,
             ['famille' => $zonage->famille, 'cle' => $zonage->id],
             sprintf('Carte de la ZNIEFF « %s » (%s)', $zonage->nom, $zonage->id),
             route('carte.znieff', $zonage->id)

@@ -10,8 +10,9 @@ use Tests\TestCase;
 
 /**
  * Carte interactive (itération c) : /carte avec sélecteur de département,
- * cadrage /carte/znieff/{id} (dept résolu par la commune la plus touchée
- * du croisement) et /carte/commune/{slug}.
+ * cadrage /carte/znieff/{id} (dept = celui de la commune la plus peuplée
+ * de la zone, surcouches de tous ses départements) et /carte/commune/{slug}.
+ * M18 : les paramètres tableau (?territoire[]=…) renvoient 404, jamais 500.
  */
 class CarteTest extends TestCase
 {
@@ -81,6 +82,18 @@ class CarteTest extends TestCase
         $this->get('/carte?dept=27&region=28')->assertStatus(404);
     }
 
+    /**
+     * M18 : un paramètre passé en tableau (?territoire[]=x) faisait un
+     * « Array to string conversion » → ErrorException → 500. Désormais
+     * 404, comme toute valeur de territoire invalide.
+     */
+    public function test_parametres_tableau_renvoient_404_pas_500(): void
+    {
+        $this->get('/carte?territoire[]=x')->assertStatus(404);
+        $this->get('/carte?dept[]=27')->assertStatus(404);
+        $this->get('/carte?region[]=28')->assertStatus(404);
+    }
+
     public function test_carte_avec_departement(): void
     {
         $this->get('/carte?dept=27')->assertOk()
@@ -116,13 +129,59 @@ class CarteTest extends TestCase
         $reponse->assertOk();
         $reponse->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Cartes/Index')
-            // commune la plus touchée = Acquigny (dept 27)
+            // Cadrage = dept de la commune la plus peuplée (Louviers,
+            // 18 347 hab.) ; les deux communes sont dans l'Eure.
             ->where('dept', '27')
             ->where('deptNom', 'Eure')
+            ->where('deptsActifs', ['27'])
             ->where('focus.famille', 'z2')
             ->where('focus.cle', '230009093')
             ->where('meta.canonical', route('carte.znieff', '230009093'))
         );
+    }
+
+    /**
+     * M18 : ZNIEFF interdépartementale — le cadrage est déterministe
+     * (dept de la commune la plus peuplée) et les surcouches des DEUX
+     * départements sont chargées (avant : première commune alphabétique,
+     * un seul dept chargé).
+     */
+    public function test_cadrage_znieff_interdepartmentale_est_deterministe(): void
+    {
+        DB::table('communes')->insert([
+            'insee' => '76540', 'slug' => 'rouen', 'nom' => 'Rouen',
+            'dept' => '76', 'dept_nom' => 'Seine-Maritime', 'reg_code' => '28', 'reg_nom' => 'Normandie',
+            'population' => 116000,
+        ]);
+        DB::table('zonage_communes')->insert(['zonage_id' => '230009093', 'insee' => '76540']);
+
+        $this->get('/carte/znieff/230009093')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('dept', '76')
+                ->where('deptNom', 'Seine-Maritime')
+                ->where('deptsActifs', ['27', '76'])
+                ->where('focus.cle', '230009093')
+            );
+    }
+
+    /**
+     * M18 : à population égale, le plus petit code INSEE départage —
+     * le cadrage ne dépend plus de l'ordre alphabétique des communes.
+     */
+    public function test_cadrage_znieff_departage_par_insee_si_populations_egales(): void
+    {
+        DB::table('communes')->insert([
+            'insee' => '76540', 'slug' => 'rouen', 'nom' => 'Rouen',
+            'dept' => '76', 'dept_nom' => 'Seine-Maritime', 'reg_code' => '28', 'reg_nom' => 'Normandie',
+            'population' => 18347, // identique à Louviers (27375)
+        ]);
+        DB::table('zonage_communes')->insert(['zonage_id' => '230009093', 'insee' => '76540']);
+
+        $this->get('/carte/znieff/230009093')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('dept', '27') // 27375 < 76540
+                ->where('deptsActifs', ['27', '76'])
+            );
     }
 
     public function test_cadrage_sur_une_znieff_de_type_un(): void

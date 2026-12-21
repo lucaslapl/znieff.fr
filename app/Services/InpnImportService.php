@@ -111,9 +111,13 @@ class InpnImportService
                 $fichiersGeojson += $this->geojson->departementZones('z2', $d);
             }
             foreach ($ids as $id) {
-                $this->geojson->objet($attrs[$id]['famille'], $id);
-                $fichiersGeojson++;
+                if ($this->geojson->objet($attrs[$id]['famille'], $id)) {
+                    $fichiersGeojson++;
+                }
             }
+            // M13 : purger les fichiers des zones disparues du référentiel.
+            $this->geojson->purgerObjets('z1');
+            $this->geojson->purgerObjets('z2');
             $this->geojson->manifest();
         }
 
@@ -699,9 +703,12 @@ class InpnImportService
                 $fichiersGeojson += $this->geojson->departementZones('nat', $d);
             }
             foreach ($ids as $id) {
-                $this->geojson->objet('nat', $id);
-                $fichiersGeojson++;
+                if ($this->geojson->objet('nat', $id)) {
+                    $fichiersGeojson++;
+                }
             }
+            // M13 : purger les fichiers des sites disparus du référentiel.
+            $this->geojson->purgerObjets('nat');
             $this->geojson->manifest();
         }
 
@@ -1129,9 +1136,12 @@ class InpnImportService
                 $fichiersGeojson += $this->geojson->departementZones('ap', $d);
             }
             foreach ($ids as $id) {
-                $this->geojson->objet('ap', $id);
-                $fichiersGeojson++;
+                if ($this->geojson->objet('ap', $id)) {
+                    $fichiersGeojson++;
+                }
             }
+            // M13 : purger les fichiers des aires disparues du référentiel.
+            $this->geojson->purgerObjets('ap');
             $this->geojson->manifest();
         }
 
@@ -1760,6 +1770,17 @@ class InpnImportService
             throw new RuntimeException('Aucun site INPG trouvé dans inpg_data_site.csv.csv.');
         }
         $idsConnus = array_keys($attrs);
+        // M15 : la géométrie d'un site confidentiel (niv_diffusion = 1) ne
+        // sort JAMAIS — le staging spatial ne charge que les sites PUBLICS,
+        // indépendamment de ce que contient le SIG source (défense en
+        // profondeur ; la fiche renvoie déjà 404 côté requête via
+        // App\Support\Inpg, et l'export GeoJSON filtre aussi
+        // niv_diffusion = 2). Les sites confidentiels restent dans
+        // inpg_sites pour leurs attributs (filtre posé à la lecture).
+        $idsPublics = array_keys(array_filter(
+            $attrs,
+            fn (array $a): bool => (int) $a['niv_diffusion'] === 2
+        ));
 
         if (! $this->spatial->disponible()) {
             Log::warning('Import INPG sans PostGIS : attributs du référentiel seuls (ni surfaces ni GeoJSON).');
@@ -1775,12 +1796,12 @@ class InpnImportService
         $this->exigerReferentielCommunal();
         $this->spatial->construireCommunesTemp($dept, $tick);
 
-        [$nbGeom, $territoires] = $this->stagingInpg($dir, $tick, $idsConnus);
+        [$nbGeom, $territoires] = $this->stagingInpg($dir, $tick, $idsPublics);
         $this->spatial->finaliserStaging('portail_tmp_inpg', $tick);
 
         // Périmètre spatial (géométrie ∩ département) ∪ rattachement CSV
         // (sites sans géométrie mais liés à une commune du département).
-        $idsSpatial = $this->perimetre('portail_tmp_inpg', $dept, $idsConnus);
+        $idsSpatial = $this->perimetre('portail_tmp_inpg', $dept, $idsPublics);
         $idsCsv = $this->perimetreInpgAttributs($dir, $dept, $idsConnus);
         $ids = array_values(array_unique(array_merge($idsSpatial, $idsCsv)));
 
@@ -1800,6 +1821,8 @@ class InpnImportService
                     $fichiersGeojson++;
                 }
             }
+            // M13/M15 : purger les fichiers des sites disparus ou confidentiels.
+            $this->geojson->purgerObjets('inpg');
             $this->geojson->manifest();
         }
 
@@ -1993,9 +2016,10 @@ class InpnImportService
     /**
      * Staging PostGIS des shapefiles SIG_INPG : un fichier par territoire,
      * SRS explicite (les OM sont en UTM, la détection par bbox ne suffit
-     * pas). Seuls les sites connus du référentiel d'attributs sont chargés.
-     * Les sites confidentiels (niv_diffusion = 1) n'ont en principe pas de
-     * géométrie diffusée — on ne charge de toute façon que les ids du CSV.
+     * pas). Seuls les ids passés en paramètre sont chargés — l'appelant ne
+     * transmet que les sites PUBLICS (niv_diffusion = 2, M15) : la
+     * géométrie d'un site confidentiel ne sort jamais, même si le SIG
+     * source en contient une.
      *
      * @param  array<int, string>  $idsConnus
      * @param  callable(int): void  $tick

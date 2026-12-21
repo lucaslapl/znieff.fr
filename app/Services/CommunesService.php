@@ -68,6 +68,8 @@ class CommunesService
                 $geojsonFichiers += $this->geojson->departementCommunes($d);
                 $geojsonFichiers += $this->geojson->contoursCommunes($d);
             }
+            // M13 : purger les contours des communes absentes du référentiel.
+            $this->geojson->purgerContoursCommunes();
             $this->geojson->manifest();
         }
 

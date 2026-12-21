@@ -80,6 +80,22 @@ class GeojsonExportService
     private const CLES_METIER = ['inpg' => ['inpg_sites', 'id', 'identifiant_metier']];
 
     /**
+     * Clés de fichier valides par famille, lues en base au moment de la
+     * purge (M13) : [table attributaire, colonne clé de fichier, condition
+     * SQL de diffusabilité]. Pour l'INPG la clé de fichier est
+     * l'identifiant métier et seuls les sites PUBLICS (niv_diffusion = 2)
+     * sont diffusables — un site confidentiel ne doit jamais garder son
+     * GeoJSON servi statiquement (M15), sa fiche renvoyant 404.
+     */
+    private const CLES_FICHIERS = [
+        'z1' => ['zonages', 'id', "famille = 'z1'"],
+        'z2' => ['zonages', 'id', "famille = 'z2'"],
+        'nat' => ['natura_sites', 'code', null],
+        'ap' => ['aires_protegees', 'id', null],
+        'inpg' => ['inpg_sites', 'identifiant_metier', 'niv_diffusion = 2'],
+    ];
+
+    /**
      * SELECT de la clé identifiante d'une feature : l'id de staging, sauf
      * pour les familles à clé métier (INPG) où l'on passe par la jointure
      * attributaire posée par fromAvecCle().
@@ -103,6 +119,19 @@ class GeojsonExportService
         [$table, $colonne] = self::CLES_METIER[$famille];
 
         return $staging.' z JOIN '.$table.' cle ON cle.'.$colonne.' = z.id';
+    }
+
+    /**
+     * Condition de diffusabilité posée côté export (défense en profondeur,
+     * M15) : pour l'INPG, un site confidentiel (niv_diffusion = 1) ne doit
+     * jamais voir sa géométrie publier dans public/geo — sa fiche renvoie
+     * déjà 404 côté requête (App\Support\Inpg). Vide pour les autres
+     * familles, toutes diffusables. Ne s'applique qu'aux familles à clé
+     * métier (jointure `cle`), donc à l'INPG seul aujourd'hui.
+     */
+    private function conditionDiffusion(string $famille): string
+    {
+        return $famille === 'inpg' ? ' AND cle.niv_diffusion = 2' : '';
     }
 
     /**
@@ -132,6 +161,7 @@ class GeojsonExportService
             .' END AS geometry'
             .' FROM '.$this->fromAvecCle($famille, $staging)
             .' WHERE z.famille = ?'
+            .$this->conditionDiffusion($famille)
             .'   AND z.superficie_calc_ha >= 0'
             .'   AND z.id IN ('
             ."     SELECT p.{$colonneId} FROM {$pivot} p"
@@ -261,7 +291,8 @@ class GeojsonExportService
             .' ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom,'
             ."   CASE WHEN z.superficie_calc_ha < {$seuilPoint} THEN {$tolerancePetite} ELSE {$tolerance} END"
             ."), 4326), {$decimales}) AS geometry"
-            .' FROM '.$this->fromAvecCle($famille, $staging).' WHERE z.famille = ? AND z.id = ?',
+            .' FROM '.$this->fromAvecCle($famille, $staging)
+            .' WHERE z.famille = ?'.$this->conditionDiffusion($famille).' AND z.id = ?',
             [$famille, $id]
         );
         if ($ligne === null) {
@@ -318,13 +349,84 @@ class GeojsonExportService
         ], 'manifest');
     }
 
+    /**
+     * Purge les fichiers objet d'une famille dont l'entité n'existe plus
+     * en base (ou n'est plus diffusable) : une zone supprimée du
+     * référentiel, ou un site INPG devenu confidentiel, ne doit jamais
+     * garder son GeoJSON servi statiquement (M13/M15). Le critère est
+     * l'état de la base APRÈS l'import courant — pas les fichiers
+     * réécrits dans ce run — pour rester cohérent avec un import --dept
+     * (destructif sur les tables métier, upsert non destructif sur les
+     * communes). Appelé en fin d'export de la famille, dans le bloc
+     * $avecGeojson ; les surcouches départementales (dept-*) ne sont pas
+     * purgées : elles sont réécrites à chaque import touchant le
+     * département.
+     *
+     * @return int nombre de fichiers supprimés
+     */
+    public function purgerObjets(string $famille): int
+    {
+        $this->familleValide($famille);
+
+        return $this->purgerDossier(self::DOSSIER_OBJET[$famille], $this->stemsValides($famille));
+    }
+
+    /**
+     * Purge les contours communaux communes/{insee}.geojson des communes
+     * absentes de la base (M13).
+     *
+     * @return int nombre de fichiers supprimés
+     */
+    public function purgerContoursCommunes(): int
+    {
+        return $this->purgerDossier('communes', array_map('strval', DB::table('communes')->pluck('insee')->all()));
+    }
+
+    /**
+     * @param  array<int, string>  $stemsValides  noms de fichiers (sans .geojson) à conserver
+     */
+    private function purgerDossier(string $dossier, array $stemsValides): int
+    {
+        $dir = $this->dir().'/'.trim($dossier, '/');
+        if (! is_dir($dir)) {
+            return 0;
+        }
+        $conserver = array_flip($stemsValides);
+        $nb = 0;
+        foreach (glob($dir.'/*.geojson') ?: [] as $fichier) {
+            if (isset($conserver[basename($fichier, '.geojson')])) {
+                continue;
+            }
+            if (! @unlink($fichier)) {
+                throw new \RuntimeException("Purge GeoJSON impossible : {$fichier}");
+            }
+            $nb++;
+        }
+
+        return $nb;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function stemsValides(string $famille): array
+    {
+        [$table, $colonne, $condition] = self::CLES_FICHIERS[$famille];
+        $query = DB::table($table);
+        if ($condition !== null) {
+            $query->whereRaw($condition);
+        }
+
+        return array_map('strval', $query->pluck($colonne)->all());
+    }
+
     // ------------------------------------------------------------------
 
     private function dir(): string
     {
         $dir = (string) config('portail.geojson.dir');
-        if (! is_dir($dir)) {
-            mkdir($dir, 0775, true);
+        if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            throw new \RuntimeException("Répertoire GeoJSON impossible à créer : {$dir}");
         }
 
         return $dir;
@@ -334,19 +436,29 @@ class GeojsonExportService
      * Écrit un fichier GeoJSON (retour : nombre de « features » écrites,
      * 1 pour un objet isolé).
      *
+     * M13 : toute défaillance d'écriture (disque plein, quota, répertoire
+     * impossible à créer, JSON non encodable) lève une RuntimeException —
+     * l'export ÉCHOUE bruyamment au lieu de réussir avec des compteurs
+     * positifs et les anciens fichiers en place. L'exception remonte
+     * jusqu'à la commande d'import (aucun catch), qui rend un code d'échec.
+     *
      * @param  array<string, mixed>  $contenu
      */
     private function ecrire(string $relatif, array $contenu, ?string $cle = null): int
     {
         $chemin = $this->dir().'/'.ltrim($relatif, '/');
-        if (! is_dir(dirname($chemin))) {
-            mkdir(dirname($chemin), 0775, true);
+        $dossier = dirname($chemin);
+        if (! is_dir($dossier) && ! @mkdir($dossier, 0775, true) && ! is_dir($dossier)) {
+            throw new \RuntimeException("Répertoire GeoJSON impossible à créer : {$dossier}");
         }
         $json = json_encode($contenu, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false) {
-            return 0;
+            throw new \RuntimeException("Encodage JSON impossible pour {$relatif} : ".json_last_error_msg());
         }
-        file_put_contents($chemin, $json);
+        $ecrit = @file_put_contents($chemin, $json);
+        if ($ecrit === false || $ecrit !== strlen($json)) {
+            throw new \RuntimeException("Écriture GeoJSON impossible (disque plein, quota ?) : {$chemin}");
+        }
 
         if ($cle === 'manifest') {
             return 1;

@@ -242,6 +242,24 @@ docker compose exec app php artisan portail:export-sql --driver=pgsql   # storag
   `runs-on: ${{ runner.os }}` fait rejeter le workflow avant tout job
   (« Unrecognized named-value: 'runner' »). Dans les `with:` des steps
   (`${{ runner.os }}` de la clé cache composer), c'est en revanche valide.
+- **Tests : toute classe qui interroge la base — même indirectement via une
+  page qui calcule des compteurs — DOIT utiliser `RefreshDatabase`**.
+  Sans le trait, aucune migration ne tourne : la base `:memory:` est vide
+  et la moindre requête SQL échoue (« no such table: communes »), y compris
+  quand le test passe seul ou en premier du process. Un `try/catch` qui
+  renvoie des zéros factices peut masquer le problème (CI vert) et le
+  révéler le jour où il saute — c'est exactement ce qui est arrivé à
+  `AvisTest` (GET / → stats) quand le fix M3 a supprimé ce try/catch.
+  Vérification rapide : `grep -L RefreshDatabase tests/Feature/*.php` ne
+  doit lister que des classes sans aucun accès DB.
+- **Tests : ne pas swapper le PDO de la connexion** dans une classe
+  `RefreshDatabase` — cela désynchronise le compteur de transactions de
+  Laravel du PDO et casse les tests SUIVANTS (« There is already an
+  active transaction » en cascade, la CI exécutant toute la suite dans un
+  process unique). Pour simuler une base indisponible, utiliser une classe
+  de test **sans** `RefreshDatabase` (base `:memory:` vierge et isolée par
+  test, « réparable » via `Artisan::call('migrate')` en cours de test) —
+  cf. `tests/Feature/StatsBaseIndisponibleTest.php`.
 
 ## Tests
 

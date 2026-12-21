@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\AvisMessage;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia;
@@ -14,9 +15,17 @@ use Tests\TestCase;
  * peut être ANONYME : l'e-mail est facultatif et n'est mis en « répondre à »
  * que s'il est renseigné. Validation RGPD (consentement obligatoire,
  * honeypot) et throttling anti-spam. Aucune donnée n'est en base.
+ *
+ * Le trait RefreshDatabase est INDISPENSABLE ici : le test d'exposition
+ * du flash fait un GET / dont les compteurs (stats) interrogent la base.
+ * Sans le trait, aucune migration ne tourne et la requête échoue
+ * (« no such table: communes ») — longtemps masqué par le try/catch de
+ * faux zéros d'HomeController (supprimé en M3).
  */
 class AvisTest extends TestCase
 {
+    use RefreshDatabase;
+
     /** @return array<string, mixed> */
     private function payloadValide(array $ecrasements = []): array
     {

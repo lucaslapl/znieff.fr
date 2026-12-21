@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Support\ApiCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -80,22 +79,6 @@ class AccueilSocleTest extends TestCase
         } finally {
             @unlink($fichier);
         }
-    }
-
-    /**
-     * M3 : une erreur SQL sur les compteurs ne doit pas être masquée par
-     * des faux zéros en 200 — l'accueil doit refléter la panne (500),
-     * puis revenir normal une fois la base rétablie.
-     */
-    public function test_une_erreur_sql_ne_renvoie_pas_de_faux_zeros(): void
-    {
-        Schema::rename('communes', 'communes_bak');
-
-        $this->get('/')->assertStatus(500);
-
-        Schema::rename('communes_bak', 'communes');
-
-        $this->get('/')->assertOk();
     }
 
     /**

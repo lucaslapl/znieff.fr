@@ -7,7 +7,6 @@ use App\Support\ApiCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\SemeFiches;
 use Tests\TestCase;
@@ -58,27 +57,6 @@ class ApiV1Test extends TestCase
                 'meta' => ['api', 'documentation', 'source', 'licence', 'versions', 'genere_le'],
             ]);
         $this->assertStringContainsString('jamais Licence Ouverte', $reponse->json('meta.licence'));
-    }
-
-    /**
-     * M3 : une erreur SQL ne doit jamais être masquée par des faux zéros
-     * en 200 — et surtout pas figée 1 h par le middleware de cache.
-     * On renomme la table communes le temps d'une requête (count() lève
-     * une exception), puis on la restaure : la seconde requête doit
-     * répondre 200 avec les vraies valeurs, preuve que le 500 n'a pas
-     * été mis en cache.
-     */
-    public function test_une_erreur_sql_ne_renvoie_pas_de_faux_zeros_caches(): void
-    {
-        Schema::rename('communes', 'communes_bak');
-
-        $this->getJson('/api/v1/stats')->assertStatus(500);
-
-        Schema::rename('communes_bak', 'communes');
-
-        $this->getJson('/api/v1/stats')
-            ->assertOk()
-            ->assertJsonPath('data.communes', 3);
     }
 
     /**

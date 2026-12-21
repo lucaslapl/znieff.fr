@@ -22,7 +22,7 @@ final class Referentiels
     {
         $configuees = (array) config('portail.inpn.versions');
 
-        return Cache::remember('portail:referentiels', 3600, function () use ($configuees) {
+        return Cache::remember(ApiCache::REFERENTIELS_KEY, 3600, function () use ($configuees) {
             try {
                 $lignes = ReferentielImport::query()->get()->keyBy('source');
             } catch (\Throwable) {

@@ -6,6 +6,7 @@ use App\Models\AireProtegee;
 use App\Models\Commune;
 use App\Models\NaturaSite;
 use App\Models\Zonage;
+use App\Support\ApiCache;
 use App\Support\Chapeaux;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
@@ -36,24 +37,25 @@ class HomeController extends Controller
     }
 
     /**
-     * Compteurs du référentiel courant (cache 1 h, comptage annulé si
-     * la base n'est pas encore installée).
+     * Compteurs du référentiel courant (cache 1 h).
+     *
+     * M3 : pas de repli à zéro sur erreur SQL — des zéros présentés comme
+     * des mesures seraient mensongers (et resteraient 1 h en cache) ; une
+     * base indisponible doit se voir (page d'erreur), pas se masquer.
+     * Après `migrate`, les tables existent même vides : les zéros alors
+     * affichés sont de vraies mesures (base vide), pas un repli.
      *
      * @return array{communes: int, znieff: int, natura: int, aires: int}
      */
     private function stats(): array
     {
-        try {
-            return Cache::remember('portail:accueil:stats', 3600, function (): array {
-                return [
-                    'communes' => Commune::query()->count(),
-                    'znieff' => Zonage::query()->count(),
-                    'natura' => NaturaSite::query()->count(),
-                    'aires' => AireProtegee::query()->count(),
-                ];
-            });
-        } catch (\Throwable) {
-            return ['communes' => 0, 'znieff' => 0, 'natura' => 0, 'aires' => 0];
-        }
+        return Cache::remember(ApiCache::STATS_KEY, 3600, function (): array {
+            return [
+                'communes' => Commune::query()->count(),
+                'znieff' => Zonage::query()->count(),
+                'natura' => NaturaSite::query()->count(),
+                'aires' => AireProtegee::query()->count(),
+            ];
+        });
     }
 }

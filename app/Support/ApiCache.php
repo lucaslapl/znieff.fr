@@ -19,6 +19,12 @@ class ApiCache
 {
     private const EPOCH_KEY = 'portail:apiv1:epoch';
 
+    /** Clé du cache des compteurs d'accueil (HomeController et StatsController API). */
+    public const STATS_KEY = 'portail:accueil:stats';
+
+    /** Clé du cache des versions de référentiels (pied de page, page /donnees, meta API). */
+    public const REFERENTIELS_KEY = 'portail:referentiels';
+
     public static function epoch(): int
     {
         return (int) Cache::get(self::EPOCH_KEY, 0);
@@ -46,5 +52,12 @@ class ApiCache
     public static function invalidate(): void
     {
         Cache::forever(self::EPOCH_KEY, self::epoch() + 1);
+
+        // M4 : l'epoch ne préfixe que les réponses API v1. Les compteurs
+        // d'accueil et les versions des référentiels ont leurs propres
+        // clés à TTL 1 h — les vider explicitement, sinon ils resteraient
+        // obsolètes jusqu'à 1 h après chaque import/déploiement.
+        Cache::forget(self::STATS_KEY);
+        Cache::forget(self::REFERENTIELS_KEY);
     }
 }

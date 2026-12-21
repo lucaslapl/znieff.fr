@@ -83,4 +83,48 @@ class ImportSensibiliteTest extends TestCase
         $this->assertDatabaseCount('sensibilite_especes', 4);
         $this->assertDatabaseCount('sensibilite_mtd', 2);
     }
+
+    /**
+     * M19 : plusieurs millésimes coexistent dans le dossier — c'est le
+     * plus récent qui est importé. glob() trie alphanumériquement par
+     * ordre croissant (son premier candidat serait la v17, la plus
+     * ancienne), et un millésime en dur (_18) masquerait la v19 pourtant
+     * présente. Marqueurs : v17 = 1 ligne (666001), v18 = fixture
+     * (4 lignes), v19 = 2 lignes (777001/777002).
+     */
+    public function test_selectionne_le_millesime_le_plus_recent(): void
+    {
+        $dir = storage_path('framework/testing/sensibilite-multi-versions');
+        if (is_dir($dir)) {
+            foreach (glob($dir.'/*') ?: [] as $f) {
+                unlink($f);
+            }
+        } else {
+            mkdir($dir, 0777, true);
+        }
+        $fixtures = base_path('tests/fixtures/inpn-sensibilite');
+        copy($fixtures.'/RefSensibiliteMtd.csv', $dir.'/RefSensibiliteMtd.csv');
+        copy($fixtures.'/RefSensibilite_18.csv', $dir.'/RefSensibilite_18.csv');
+        $entete = '"NOM_CITE","CD_NOM","CD_REF","CD_SENSIBILITE","DUREE","CD_DEPT","STATUT_BIOLOGIQUE","COMPORTEMENT","AUTRE","CD_SENS_MTD"';
+        file_put_contents($dir.'/RefSensibilite_17.csv', $entete."\n\"Taxon marqueur v17\",666001,666001,1,5,\"84\",,,,\n");
+        file_put_contents($dir.'/RefSensibilite_19.csv', $entete."\n\"Taxon marqueur v19\",777001,777001,2,10,\"27\",,,,\n\"Taxon marqueur v19 bis\",777002,777002,3,,,,,,\n");
+
+        config(['portail.inpn.sensibilite_dossier' => $dir]);
+
+        $retour = app(InpnImportService::class)->importSensibilite();
+
+        // La v19 (2 lignes marqueurs) prime sur la v18 (4 lignes) et la v17 (1 ligne).
+        $this->assertSame(2, $retour['lignes']);
+        $this->assertSame(2, $retour['taxons']);
+        $this->assertSame(2, $retour['mtd']);
+        $this->assertDatabaseCount('sensibilite_especes', 2);
+        $this->assertDatabaseHas('sensibilite_especes', ['cd_ref' => 777001]);
+        $this->assertDatabaseHas('sensibilite_especes', ['cd_ref' => 777002]);
+        $this->assertDatabaseMissing('sensibilite_especes', ['cd_ref' => 53631]); // contenu v18 non importé
+        $this->assertDatabaseMissing('sensibilite_especes', ['cd_ref' => 666001]); // contenu v17 non importé
+
+        $journal = ReferentielImport::where('source', 'sensibilite')->first();
+        $this->assertNotNull($journal);
+        $this->assertStringEndsWith('— v19', (string) $journal->version_source);
+    }
 }

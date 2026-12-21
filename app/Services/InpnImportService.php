@@ -392,8 +392,11 @@ class InpnImportService
      * <inpn.dir>/TAXREF et <inpn.dir>/taxref (le conteneur Linux est
      * case-sensitive, le poste Windows local non) — dans l'ordre :
      * TAXVERNv*.txt d'abord (léger, langues mélangées), puis TAXREFv*.txt
-     * et TAXREF.txt (NOM_VERN). glob() est trié alphanumériquement :
-     * v18 avant v17, la distribution la plus récente d'abord.
+     * et TAXREF.txt (NOM_VERN). À motif égal, la distribution la plus
+     * récente l'emporte : le numéro de version est comparé numériquement
+     * (plusRecent) — glob() trie alphanumériquement par ordre croissant,
+     * qui donnerait la plus ANCIENNE en premier (v17 avant v18, et v9
+     * avant v17 en comparaison de chaînes).
      */
     private function fichierTaxref(): ?string
     {
@@ -406,7 +409,7 @@ class InpnImportService
             foreach (['TAXVERNv*.txt', 'TAXREFv*.txt', 'TAXREF.txt'] as $motif) {
                 $candidats = glob($dossier.'/'.$motif) ?: [];
                 if ($candidats !== []) {
-                    return $candidats[0];
+                    return $this->plusRecent($candidats, '/v(\d+)/i');
                 }
             }
         }
@@ -437,7 +440,8 @@ class InpnImportService
 
     /**
      * Fichier TAXREF complet (tabulé, tous taxons) pour l'extraction des
-     * fiches taxons du périmètre : TAXREFv*.txt, repli TAXREF.txt.
+     * fiches taxons du périmètre : TAXREFv*.txt, repli TAXREF.txt. Comme
+     * fichierTaxref(), la version la plus récente l'emporte (plusRecent).
      */
     private function fichierTaxrefComplet(): ?string
     {
@@ -445,12 +449,44 @@ class InpnImportService
             foreach (['TAXREFv*.txt', 'TAXREF.txt'] as $motif) {
                 $candidats = glob($dossier.'/'.$motif) ?: [];
                 if ($candidats !== []) {
-                    return $candidats[0];
+                    return $this->plusRecent($candidats, '/v(\d+)/i');
                 }
             }
         }
 
         return null;
+    }
+
+    /**
+     * Le candidat le plus récent parmi des fichiers versionnés
+     * (TAXREFv17.txt / TAXREFv18.txt, RefSensibilite_17.csv / _18.csv…) :
+     * le numéro de version est extrait du nom de fichier (premier groupe
+     * capturant de $regexVersion) et comparé numériquement. glob() trie
+     * par ordre alphanumérique croissant : son premier résultat est la
+     * version la PLUS ANCIENNE (v17 avant v18 — et v9 avant v17 en
+     * comparaison de chaînes), ne jamais prendre $candidats[0] directement.
+     * Si aucun candidat n'a de version extractible, le premier est
+     * returned (comportement antérieur, ex. TAXREF.txt sans millésime).
+     *
+     * @param  array<int, string>  $candidats  chemins renvoyés par glob(), non vide
+     * @param  string  $regexVersion  regex dont le 1er groupe capture le numéro de version
+     */
+    private function plusRecent(array $candidats, string $regexVersion): string
+    {
+        $meilleur = $candidats[0];
+        $versionMax = null;
+        foreach ($candidats as $candidat) {
+            if (preg_match($regexVersion, basename($candidat), $m) !== 1) {
+                continue;
+            }
+            $version = (int) $m[1];
+            if ($versionMax === null || $version > $versionMax) {
+                $versionMax = $version;
+                $meilleur = $candidat;
+            }
+        }
+
+        return $meilleur;
     }
 
     /** TAXVERNv*.txt : le fichier dédicacé aux noms vernaculaires. */
@@ -1234,17 +1270,21 @@ class InpnImportService
     {
         $dir = $this->dossierSensibilite();
         $fichierMtd = $dir.'/RefSensibiliteMtd.csv';
-        $fichier = $dir.'/RefSensibilite_18.csv';
-        if (! is_file($fichier)) {
-            // Tolérance au numéro de version : RefSensibilite_*.csv le plus récent.
-            foreach (glob($dir.'/RefSensibilite_*.csv') ?: [] as $candidat) {
-                if (preg_match('/RefSensibilite_\d+\.csv$/i', $candidat) === 1) {
-                    $fichier = $candidat;
-                    break;
-                }
-            }
+        // Le référentiel le plus récent parmi RefSensibilite_*.csv : le
+        // numéro de version est lu dans le nom de fichier et comparé
+        // numériquement (plusRecent) — glob() trié par ordre croissant
+        // donnerait la version la PLUS ANCIENNE en premier (17 avant 18),
+        // et un millésime en dur (RefSensibilite_18.csv) masquerait une
+        // version plus récente pourtant présente dans le dossier.
+        $fichier = null;
+        $candidats = array_values(array_filter(
+            glob($dir.'/RefSensibilite_*.csv') ?: [],
+            fn (string $c): bool => preg_match('/RefSensibilite_\d+\.csv$/i', $c) === 1
+        ));
+        if ($candidats !== []) {
+            $fichier = $this->plusRecent($candidats, '/RefSensibilite_(\d+)\.csv$/i');
         }
-        if (! is_file($fichier)) {
+        if ($fichier === null || ! is_file($fichier)) {
             throw new RuntimeException("Référentiel de sensibilité introuvable : {$dir}/RefSensibilite_*.csv");
         }
 

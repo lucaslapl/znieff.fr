@@ -132,4 +132,38 @@ class ImportBdcTest extends TestCase
         $this->assertDatabaseCount('espece_statuts', 6);
         $this->assertDatabaseCount('taxons_ref', 5);
     }
+
+    /**
+     * M19 : TAXREFv17.txt et TAXREFv18.txt coexistent — l'extraction des
+     * fiches taxons (fichierTaxrefComplet) prend la version la plus
+     * récente, pas la première du glob (tri croissant = plus ancienne
+     * d'abord). Marqueur : la copie v17 porte « Pluvialis antiquus » à
+     * la place de « Pluvialis apricaria ».
+     */
+    public function test_importe_les_taxons_ref_depuis_la_version_taxref_la_plus_recente(): void
+    {
+        $dir = storage_path('framework/testing/taxref-complet-multi-versions');
+        if (is_dir($dir)) {
+            foreach (glob($dir.'/*') ?: [] as $f) {
+                unlink($f);
+            }
+        } else {
+            mkdir($dir, 0777, true);
+        }
+        $v18 = (string) file_get_contents(base_path('tests/fixtures/inpn-taxref/TAXREFv18.txt'));
+        file_put_contents($dir.'/TAXREFv18.txt', $v18);
+        file_put_contents($dir.'/TAXREFv17.txt', str_replace('Pluvialis apricaria', 'Pluvialis antiquus', $v18));
+
+        config(['portail.inpn.taxref_dossier' => $dir]);
+
+        app(InpnImportService::class)->importBdc();
+
+        $t = DB::table('taxons_ref')->where('cd_ref', 3161)->first();
+        $this->assertNotNull($t);
+        $this->assertSame('Pluvialis apricaria', $t->nom_valide, 'la v18 prime sur la v17 (marqueur « Pluvialis antiquus »)');
+
+        $taxref = ReferentielImport::where('source', 'taxref')->first();
+        $this->assertNotNull($taxref);
+        $this->assertStringEndsWith('— v18', (string) $taxref->version_source);
+    }
 }

@@ -213,4 +213,38 @@ class ImportZnieffAttributsTest extends TestCase
         $this->assertSame(0, \DB::table('znieff_especes')->whereNotNull('nom_vernaculaire')->count());
         $this->assertNull(ReferentielImport::query()->where('source', 'taxref')->first());
     }
+
+    /**
+     * M19 : TAXVERNv17.txt et TAXVERNv18.txt coexistent dans le dossier —
+     * la version la plus récente est jointe. glob() trie alphanumériquement
+     * par ordre croissant : son premier candidat serait la v17 (la plus
+     * ancienne). Marqueur : la v17 porte « Pluvier ancien v17 » pour le
+     * cd_nom 3161, la v18 (fixture) « Pluvier doré ».
+     */
+    public function test_joint_les_noms_vernaculaires_de_la_version_la_plus_recente(): void
+    {
+        $dir = storage_path('framework/testing/taxref-multi-versions');
+        if (is_dir($dir)) {
+            foreach (glob($dir.'/*') ?: [] as $f) {
+                unlink($f);
+            }
+        } else {
+            mkdir($dir, 0777, true);
+        }
+        file_put_contents($dir.'/TAXVERNv17.txt',
+            "\"cdNom\"\t\"lbVern\"\t\"nomVernSource\"\t\"langue\"\t\"iso639_3\"\t\"pays\"\n"
+            ."\"3161\"\t\"Pluvier ancien v17\"\t\"LPO\"\t\"Français\"\t\"fra\"\t\"France\"\n");
+        copy(base_path('tests/fixtures/inpn/taxref/TAXVERNv18.txt'), $dir.'/TAXVERNv18.txt');
+
+        config(['portail.inpn.taxref_dossier' => $dir]);
+
+        app(InpnImportService::class)->importZnieff(null, null, avecGeojson: false);
+
+        $vern = \DB::table('znieff_especes')->where('zonage_id', '230009093')->pluck('nom_vernaculaire', 'cd_ref');
+        $this->assertSame('Pluvier doré', $vern[3161], 'la v18 prime sur la v17 (marqueur « Pluvier ancien v17 »)');
+
+        $taxref = ReferentielImport::query()->where('source', 'taxref')->first();
+        $this->assertNotNull($taxref);
+        $this->assertStringEndsWith('— v18', (string) $taxref->version_source);
+    }
 }

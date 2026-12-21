@@ -101,7 +101,11 @@ class GeologieController extends Controller
                 'description' => Chapeaux::meta($chapeau),
                 'canonical' => route('geologie.show', $site->identifiant_metier),
             ],
-            'site' => [
+            // M1 : prop métier renommée « inpg » — « site » est la prop
+            // PARTAGÉE (HandleInertiaRequests : name + referentiels pour
+            // le footer) ; une clé racine identique l'écrasait sur cette
+            // page (footer sans versions, version INPG vide).
+            'inpg' => [
                 'id' => (string) $site->id,
                 'identifiant_metier' => (string) $site->identifiant_metier,
                 'nom' => (string) $site->nom,

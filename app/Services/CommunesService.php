@@ -91,8 +91,14 @@ class CommunesService
      */
     private function upsertDepuisTemp(): void
     {
+        // M5 : « has_abc » reste dans les lignes (valeur d'INSERT pour une
+        // commune nouvelle) mais PAS dans les colonnes d'update — le badge
+        // d'une commune existante est préservé à travers le refresh. C'est
+        // majHasAbc() qui le recalcule de façon authoritative quand l'API
+        // de l'Observatoire répond (reset + pose), et qui le laisse en
+        // l'état quand elle est indisponible.
         $colonnes = ['insee', 'slug', 'nom', 'dept', 'dept_nom', 'reg_code', 'reg_nom',
-            'population', 'superficie_ha', 'superficie_calc_ha', 'lat', 'lng', 'has_abc'];
+            'population', 'superficie_ha', 'superficie_calc_ha', 'lat', 'lng'];
         // Slugs déjà en base : le rafraîchissement ne doit jamais entrer
         // en collision avec une commune existante (ex. homonymes
         // nationaux type « Saint-Marcel » lors d'un rafraîchissement
@@ -142,7 +148,9 @@ class CommunesService
         if ($file === null) {
             throw new RuntimeException('AdminExpress introuvable.');
         }
-        $colonnes = ['insee', 'slug', 'nom', 'dept', 'dept_nom', 'reg_code', 'reg_nom', 'population', 'superficie_ha', 'has_abc'];
+        // M5 : même règle que upsertDepuisTemp — « has_abc » en INSERT
+        // seulement, jamais dans les colonnes d'update (badge préservé).
+        $colonnes = ['insee', 'slug', 'nom', 'dept', 'dept_nom', 'reg_code', 'reg_nom', 'population', 'superficie_ha'];
 
         $nb = 0;
         $ignores = 0;
@@ -294,8 +302,10 @@ class CommunesService
     }
 
     /**
-     * Badge « ABC » : P UNE requête vers l'API de l'Observatoire des ABC.
-     * Retour -1 = indisponible (has_abc laissé en l'état).
+     * Badge « ABC » : UNE requête vers l'API de l'Observatoire des ABC.
+     * Retour -1 = indisponible (has_abc laissé en l'état — les upserts ne
+     * le réinitialisent plus, M5) ; sinon reset complet puis pose des
+     * badges (recalcul authoritative).
      */
     private function majHasAbc(): int
     {

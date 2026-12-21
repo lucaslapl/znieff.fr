@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\AbcClient;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -49,6 +50,21 @@ class AbcClientTest extends TestCase
     {
         config(['portail.abc_api.enabled' => true]);
         Http::fake(['observatoire-abc.fr/*' => Http::response('', 503)]);
+
+        $this->assertNull($this->app->make(AbcClient::class)->communesAvecAbc());
+    }
+
+    /**
+     * M5 : une erreur RÉSEAU (DNS, timeout — ConnectionException, pas une
+     * réponse HTTP) ne doit pas propagier jusqu'à la commande de refresh :
+     * repli sur null, badges préservés.
+     */
+    public function test_erreur_reseau_repli_sur_null_sans_exception(): void
+    {
+        config(['portail.abc_api.enabled' => true]);
+        Http::fake(['*' => function () {
+            throw new ConnectionException('cURL error 6: Could not resolve host');
+        }]);
 
         $this->assertNull($this->app->make(AbcClient::class)->communesAvecAbc());
     }

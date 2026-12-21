@@ -30,11 +30,16 @@ class FicheNaturaApTest extends TestCase
         $reponse->assertOk();
         $reponse->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Natura/Show')
-            ->where('site.code', 'FR2300128')
-            ->where('site.type', 'SIC')
-            ->where('site.superficie_ha', '728,5 ha')
-            ->where('site.date_designation', '24 mars 1998')
-            ->where('site.url_inpn', 'https://inpn.mnhn.fr/site/natura2000/FR2300128')
+            // M1 : la prop métier est « siteNatura » — « site » reste la
+            // prop PARTAGÉE (name + referentiels du footer), qui doit
+            // être présente sur cette page comme partout ailleurs.
+            ->where('siteNatura.code', 'FR2300128')
+            ->where('siteNatura.type', 'SIC')
+            ->where('siteNatura.superficie_ha', '728,5 ha')
+            ->where('siteNatura.date_designation', '24 mars 1998')
+            ->where('siteNatura.url_inpn', 'https://inpn.mnhn.fr/site/natura2000/FR2300128')
+            ->has('site.referentiels')
+            ->where('site.name', config('app.name'))
             ->where('nbCommunes', 1)
             ->where('communes.0.slug', 'louviers')
             ->where('communes.0.part_commune', '3,8 %')

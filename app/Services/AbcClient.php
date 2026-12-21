@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -16,7 +17,9 @@ class AbcClient
 {
     /**
      * Codes INSEE des communes ayant un ABC, ou null si indisponible
-     * (le portail continue alors sans badges, has_abc = false).
+     * (erreur HTTP, DNS, timeout — M5) : le refresh continue alors et
+     * les badges EXISTANTS sont préservés (null = « laissé en l'état »,
+     * jamais d'exception vers la commande d'import).
      *
      * @return array<int, string>|null
      */
@@ -26,10 +29,20 @@ class AbcClient
             return null;
         }
 
-        $reponse = Http::timeout(120)
-            ->connectTimeout(30)
-            ->acceptJson()
-            ->get((string) config('portail.abc_api.geojson'));
+        try {
+            $reponse = Http::timeout(120)
+                ->connectTimeout(30)
+                ->acceptJson()
+                ->get((string) config('portail.abc_api.geojson'));
+        } catch (ConnectionException $e) {
+            // M5 : DNS, timeout, connexion refusée — une indisponibilité
+            // réseau ne doit jamais interrompre le refresh en plein vol
+            // (les upserts sont déjà faits, le GeoJSON et l'invalidation
+            // de cache suivront).
+            Log::warning('ABC API injoignable (badges ABC préservés).', ['erreur' => $e->getMessage()]);
+
+            return null;
+        }
 
         if ($reponse->failed()) {
             Log::warning('ABC API indisponible (badges ABC ignorés).', [

@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\ReferentielImport;
 use App\Services\CommunesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -78,5 +81,61 @@ class RefreshCommunesAttributsTest extends TestCase
 
         $ligne = ReferentielImport::query()->where('source', 'adminexpress')->first();
         $this->assertNotNull($ligne);
+    }
+
+    /**
+     * M5 : l'upsert du refresh ne réinitialise plus has_abc — le badge
+     * d'une commune existante survit à un refresh sans API ABC.
+     */
+    public function test_l_upsert_ne_reinitialise_pas_le_badge_existant(): void
+    {
+        $service = app(CommunesService::class);
+        $service->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+        DB::table('communes')->where('insee', '27375')->update(['has_abc' => true]);
+
+        $service->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+
+        $this->assertSame(1, (int) DB::table('communes')->where('insee', '27375')->value('has_abc'));
+    }
+
+    /**
+     * M5 : API ABC indisponible (erreur HTTP) — le refresh continue,
+     * retourne -1 et préserve les badges existants (l'ancien code les
+     * effaçait via l'upsert puis ne les restaurait pas).
+     */
+    public function test_le_badge_abc_est_preserve_quand_l_api_est_indisponible(): void
+    {
+        config(['portail.abc_api.enabled' => true]);
+        $service = app(CommunesService::class);
+        $service->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+        DB::table('communes')->where('insee', '27375')->update(['has_abc' => true]);
+
+        Http::fake(['*' => Http::response('', 503)]);
+        $retour = $service->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: true);
+
+        $this->assertSame(-1, $retour['abc']);
+        $this->assertSame(1, (int) DB::table('communes')->where('insee', '27375')->value('has_abc'));
+    }
+
+    /**
+     * M5 : erreur RÉSEAU (DNS/timeout — ConnectionException) — elle ne
+     * doit pas interrompre le refresh en plein vol (l'ancien code la
+     * laissait propagier après les upserts, avant GeoJSON et invalidation).
+     */
+    public function test_le_refresh_survit_a_une_erreur_reseau_abc(): void
+    {
+        config(['portail.abc_api.enabled' => true]);
+        $service = app(CommunesService::class);
+        $service->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+        DB::table('communes')->where('insee', '27375')->update(['has_abc' => true]);
+
+        Http::fake(['*' => function () {
+            throw new ConnectionException('cURL error 6: Could not resolve host');
+        }]);
+        $retour = $service->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: true);
+
+        $this->assertSame(-1, $retour['abc']);
+        $this->assertSame(4, $retour['communes'], 'le refresh est allé au bout');
+        $this->assertSame(1, (int) DB::table('communes')->where('insee', '27375')->value('has_abc'));
     }
 }

@@ -36,11 +36,15 @@ class GeologieFicheTest extends TestCase
         $reponse->assertOk();
         $reponse->assertInertia(fn (AssertableInertia $page) => $page
             ->component('Geologie/Show')
-            ->where('site.identifiant_metier', 'NAQ0004')
-            ->where('site.nom', "Mines d'or gauloises du Tindeix")
-            ->where('site.etat', 'Bon état général')
-            ->where('site.rarete', 'Régionale')
-            ->where('site.url_inpn', 'https://inpn.mnhn.fr/site/inpg/NAQ0004')
+            // M1 : la prop métier est « inpg » — « site » reste la prop
+            // PARTAGÉE (name + referentiels du footer), présente ici aussi.
+            ->where('inpg.identifiant_metier', 'NAQ0004')
+            ->where('inpg.nom', "Mines d'or gauloises du Tindeix")
+            ->where('inpg.etat', 'Bon état général')
+            ->where('inpg.rarete', 'Régionale')
+            ->where('inpg.url_inpn', 'https://inpn.mnhn.fr/site/inpg/NAQ0004')
+            ->has('site.referentiels')
+            ->where('site.name', config('app.name'))
             ->where('meta.canonical', route('geologie.show', 'NAQ0004'))
             ->has('interets', 1)
             ->where('interets.0.interet', 'Ressources naturelles')

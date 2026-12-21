@@ -13,7 +13,7 @@ import MiniCarte from '../../Components/MiniCarte.vue';
 // props lues sont déclarées ici.
 const props = defineProps({
     meta: { type: Object, required: true },
-    site: { type: Object, required: true },
+    inpg: { type: Object, required: true },
     chapeauFaits: { type: Array, required: true }, // faits du chapeau, affichés en liste
     interets: { type: Array, required: true },
     zonageRefs: { type: Array, required: true },
@@ -42,8 +42,8 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? ziggyRoute('znief
         
         <div class="fiche-avec-carte">
             <div class="fiche-info">
-                <h1>{{ site.nom }}</h1>
-                <p><span class="hint">Site INPG {{ site.identifiant_metier }}</span></p>
+                <h1>{{ inpg.nom }}</h1>
+                <p><span class="hint">Site INPG {{ inpg.identifiant_metier }}</span></p>
                 <div class="chapeau">
                     <ul>
                         <li v-for="(fait, i) in chapeauFaits" :key="i">{{ fait }}</li>
@@ -52,45 +52,45 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? ziggyRoute('znief
                 <div class="plate">
                     <h2 style="border:none; margin-top:0">Caractéristiques</h2>
                     <dl class="kv">
-                        <dt v-if="site.etat">État général</dt><dd v-if="site.etat">{{ site.etat }}</dd>
-                        <dt v-if="site.rarete">Rareté</dt><dd v-if="site.rarete">{{ site.rarete }}</dd>
-                        <dt v-if="site.phenom_geol">Phénomène géologique</dt><dd v-if="site.phenom_geol">{{ site.phenom_geol }}</dd>
+                        <dt v-if="inpg.etat">État général</dt><dd v-if="inpg.etat">{{ inpg.etat }}</dd>
+                        <dt v-if="inpg.rarete">Rareté</dt><dd v-if="inpg.rarete">{{ inpg.rarete }}</dd>
+                        <dt v-if="inpg.phenom_geol">Phénomène géologique</dt><dd v-if="inpg.phenom_geol">{{ inpg.phenom_geol }}</dd>
                         <dt v-if="accessibilites.length > 0">Accessibilité</dt><dd v-if="accessibilites.length > 0">{{ accessibilites.join(', ') }}</dd>
                         <dt v-if="typologies.length > 0">Typologie</dt><dd v-if="typologies.length > 0">{{ typologies.join(', ') }}</dd>
-                        <dt v-if="site.gilges">Gîtes</dt><dd v-if="site.gilges">{{ site.gilges }}</dd>
+                        <dt v-if="inpg.gilges">Gîtes</dt><dd v-if="inpg.gilges">{{ inpg.gilges }}</dd>
                         <dt v-if="lieudits.length > 0">Lieux-dits</dt><dd v-if="lieudits.length > 0">{{ lieudits.join(', ') }}</dd>
-                        <dt v-if="site.date_crea_site">Fiche créée le</dt><dd v-if="site.date_crea_site">{{ site.date_crea_site }}</dd>
-                        <dt v-if="site.date_der_visite">Dernière visite</dt><dd v-if="site.date_der_visite">{{ site.date_der_visite }}</dd>
-                        <dt v-if="site.date_modif">Dernière modification</dt><dd v-if="site.date_modif">{{ site.date_modif }}</dd>
-                        <dt v-if="site.ref_carto">Carte géologique</dt><dd v-if="site.ref_carto">{{ site.ref_carto }}</dd>
+                        <dt v-if="inpg.date_crea_site">Fiche créée le</dt><dd v-if="inpg.date_crea_site">{{ inpg.date_crea_site }}</dd>
+                        <dt v-if="inpg.date_der_visite">Dernière visite</dt><dd v-if="inpg.date_der_visite">{{ inpg.date_der_visite }}</dd>
+                        <dt v-if="inpg.date_modif">Dernière modification</dt><dd v-if="inpg.date_modif">{{ inpg.date_modif }}</dd>
+                        <dt v-if="inpg.ref_carto">Carte géologique</dt><dd v-if="inpg.ref_carto">{{ inpg.ref_carto }}</dd>
                         <dt v-if="cartes.length > 0">Cartes de référence</dt>
                         <dd v-if="cartes.length > 0">
                             <span v-for="c in cartes" :key="c.type_carte + c.carte" class="hint" style="margin-right:.6em">{{ c.carte }}</span>
                         </dd>
                         <dt>Fiche INPN</dt>
-                        <dd><a :href="site.url_inpn" target="_blank" rel="noopener">Consulter la fiche INPN ↗</a></dd>
+                        <dd><a :href="inpg.url_inpn" target="_blank" rel="noopener">Consulter la fiche INPN ↗</a></dd>
                     </dl>
                 </div>
 
-                <div v-if="site.present_succincte" class="plate">
+                <div v-if="inpg.present_succincte" class="plate">
                     <h2 style="border:none; margin-top:0">Présentation</h2>
-                    <p>{{ site.present_succincte }}</p>
+                    <p>{{ inpg.present_succincte }}</p>
                 </div>
-                <div v-if="site.descr_geol" class="plate">
+                <div v-if="inpg.descr_geol" class="plate">
                     <h2 style="border:none; margin-top:0">Description géologique</h2>
-                    <div v-html="site.descr_geol"></div>
+                    <div v-html="inpg.descr_geol"></div>
                 </div>
-                <div v-if="site.descr_phys" class="plate">
+                <div v-if="inpg.descr_phys" class="plate">
                     <h2 style="border:none; margin-top:0">Description physique</h2>
-                    <div v-html="site.descr_phys"></div>
+                    <div v-html="inpg.descr_phys"></div>
                 </div>
-                <div v-if="site.itineraire" class="plate">
+                <div v-if="inpg.itineraire" class="plate">
                     <h2 style="border:none; margin-top:0">Itinéraire d'accès</h2>
-                    <p>{{ site.itineraire }}</p>
+                    <p>{{ inpg.itineraire }}</p>
                 </div>
             </div>
             <aside class="fiche-carte">
-                <MiniCarte :couches="[{ url: site.geojson, famille: 'inpg', href: route('geologie.show', site.identifiant_metier), label: site.nom }]" :hauteur="320" />
+                <MiniCarte :couches="[{ url: inpg.geojson, famille: 'inpg', href: route('geologie.show', inpg.identifiant_metier), label: inpg.nom }]" :hauteur="320" />
                 <p class="hint">Périmètre simplifié pour l'affichage (INPG, INPN · MNHN).</p>
             </aside>
         </div>
@@ -136,14 +136,14 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? ziggyRoute('znief
         </div>
         <p v-else class="lead">Aucun zonage réglementaire lié recensé pour ce site.</p>
 
-        <div v-if="site.vuln_nat || site.menace_anthrop || site.suivi_protec || site.comment_gnrl_menace || site.comment_eval" class="plate">
+        <div v-if="inpg.vuln_nat || inpg.menace_anthrop || inpg.suivi_protec || inpg.comment_gnrl_menace || inpg.comment_eval" class="plate">
             <h2>Évaluation, vulnérabilité et menaces</h2>
             <dl class="kv">
-                <dt v-if="site.comment_eval">Commentaire d'évaluation</dt><dd v-if="site.comment_eval">{{ site.comment_eval }}</dd>
-                <dt v-if="site.vuln_nat">Vulnérabilité naturelle</dt><dd v-if="site.vuln_nat">{{ site.vuln_nat }}</dd>
-                <dt v-if="site.menace_anthrop">Menaces anthropiques</dt><dd v-if="site.menace_anthrop">{{ site.menace_anthrop }}</dd>
-                <dt v-if="site.suivi_protec">Suivi / protection</dt><dd v-if="site.suivi_protec">{{ site.suivi_protec }}</dd>
-                <dt v-if="site.comment_gnrl_menace">Commentaire général</dt><dd v-if="site.comment_gnrl_menace">{{ site.comment_gnrl_menace }}</dd>
+                <dt v-if="inpg.comment_eval">Commentaire d'évaluation</dt><dd v-if="inpg.comment_eval">{{ inpg.comment_eval }}</dd>
+                <dt v-if="inpg.vuln_nat">Vulnérabilité naturelle</dt><dd v-if="inpg.vuln_nat">{{ inpg.vuln_nat }}</dd>
+                <dt v-if="inpg.menace_anthrop">Menaces anthropiques</dt><dd v-if="inpg.menace_anthrop">{{ inpg.menace_anthrop }}</dd>
+                <dt v-if="inpg.suivi_protec">Suivi / protection</dt><dd v-if="inpg.suivi_protec">{{ inpg.suivi_protec }}</dd>
+                <dt v-if="inpg.comment_gnrl_menace">Commentaire général</dt><dd v-if="inpg.comment_gnrl_menace">{{ inpg.comment_gnrl_menace }}</dd>
             </dl>
         </div>
 
@@ -163,7 +163,7 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? ziggyRoute('znief
                 Ces documents (photographies, cartes) sont référencés dans la fiche INPG du site,
                 mais les fichiers eux-mêmes ne sont pas diffusés publiquement par l'INPN :
                 ils ne sont donc pas affichés ici. Consultez la
-                <a :href="site.url_inpn" target="_blank" rel="noopener">fiche INPN ↗</a>
+                <a :href="inpg.url_inpn" target="_blank" rel="noopener">fiche INPN ↗</a>
                 pour les visualiser.
             </p>
             <ul class="communes-liste">

@@ -110,7 +110,11 @@ class NaturaSiteController extends Controller
 
         return Inertia::render('Natura/Show', [
             'meta' => ['title' => sprintf('%s « %s » — Natura 2000 %s', strtoupper((string) $site->type), $site->nom, $site->code), 'description' => Chapeaux::meta($chapeau), 'canonical' => $url],
-            'site' => [
+            // M1 : prop métier renommée « siteNatura » — « site » est la
+            // prop PARTAGÉE (HandleInertiaRequests : name + referentiels
+            // pour le footer) ; une clé racine identique l'écrasait sur
+            // cette page (footer sans versions, attribution INPN vide).
+            'siteNatura' => [
                 'code' => $site->code,
                 'nom' => $site->nom,
                 'type' => strtoupper((string) $site->type),

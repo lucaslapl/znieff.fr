@@ -8,7 +8,7 @@ import MiniCarte from '../../Components/MiniCarte.vue';
 
 const props = defineProps({
     meta: { type: Object, required: true },
-    site: { type: Object, required: true },
+    siteNatura: { type: Object, required: true },
     chapeauFaits: { type: Array, required: true }, // faits du chapeau, affichés en liste
     communes: { type: Array, required: true },
     nbCommunes: { type: Number, required: true },
@@ -47,10 +47,10 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
         
         <div class="fiche-avec-carte">
             <div class="fiche-info">
-                <h1>{{ site.nom }}</h1>
+                <h1>{{ siteNatura.nom }}</h1>
                 <p>
-                    <BadgeFamille classe="natura" :label="site.type" />
-                    <span class="hint">{{ site.code }}</span>
+                    <BadgeFamille classe="natura" :label="siteNatura.type" />
+                    <span class="hint">{{ siteNatura.code }}</span>
                 </p>
                 <div class="chapeau">
                     <ul>
@@ -60,17 +60,17 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
                 <div class="plate">
                     <h2 style="border:none; margin-top:0">Caractéristiques</h2>
                     <dl class="kv">
-                        <dt>Désignation</dt><dd>{{ site.type }}</dd>
+                        <dt>Désignation</dt><dd>{{ siteNatura.type }}</dd>
                         <dt>Superficie</dt>
                         <dd>
-                            {{ site.superficie_ha }}
-                            <small v-if="site.superficie_ref_ha">(référence INPN : {{ site.superficie_ref_ha }} — écart ≈ ± 1 %)</small>
+                            {{ siteNatura.superficie_ha }}
+                            <small v-if="siteNatura.superficie_ref_ha">(référence INPN : {{ siteNatura.superficie_ref_ha }} — écart ≈ ± 1 %)</small>
                         </dd>
-                        <dt>Précision de saisie</dt><dd>{{ site.precision_saisie }}</dd>
-                        <dt>Désignation du site</dt><dd>{{ site.date_designation }}</dd>
-                        <dt>Dernière modification géométrique</dt><dd>{{ site.date_modif_geo }}</dd>
+                        <dt>Précision de saisie</dt><dd>{{ siteNatura.precision_saisie }}</dd>
+                        <dt>Désignation du site</dt><dd>{{ siteNatura.date_designation }}</dd>
+                        <dt>Dernière modification géométrique</dt><dd>{{ siteNatura.date_modif_geo }}</dd>
                         <dt>Fiche INPN</dt>
-                        <dd><a :href="site.url_inpn" target="_blank" rel="noopener">Consulter la fiche INPN ↗</a></dd>
+                        <dd><a :href="siteNatura.url_inpn" target="_blank" rel="noopener">Consulter la fiche INPN ↗</a></dd>
                         <template v-if="docob.present">
                             <dt>DOCOB</dt>
                             <dd><a :href="docob.url" target="_blank" rel="noopener">Télécharger le document d'objectifs (INPN/MNHN) ↗</a></dd>
@@ -79,7 +79,7 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
                 </div>
             </div>
             <aside class="fiche-carte">
-                <MiniCarte :couches="[{ url: site.geojson, famille: 'nat', href: route('natura.show', site.code), label: site.nom }]" :hauteur="320" />
+                <MiniCarte :couches="[{ url: siteNatura.geojson, famille: 'nat', href: route('natura.show', siteNatura.code), label: siteNatura.nom }]" :hauteur="320" />
                 <p class="hint">Périmètre INPN (MNHN), simplifié pour l'affichage.</p>
             </aside>
         </div>
@@ -184,7 +184,7 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
             <p class="hint">
                 Source : base Natura 2000 INPN · MNHN (formulaire standard de données)<template v-if="versionNatura"> — {{ versionNatura }}</template>.
                 Le document d'objectifs (DOCOB) du site reste aussi consultable sur la
-                <a :href="site.url_inpn" target="_blank" rel="noopener">fiche INPN du site ↗</a>.
+                <a :href="siteNatura.url_inpn" target="_blank" rel="noopener">fiche INPN du site ↗</a>.
             </p>
         </div>
         <p v-else class="lead">Aucune espèce des directives recensée sur ce site.</p>

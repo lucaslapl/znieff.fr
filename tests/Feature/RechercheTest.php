@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\InpnImportService;
+use App\Support\Especes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
@@ -266,5 +267,44 @@ class RechercheTest extends TestCase
         $this->get('/recherche?q=60400')->assertInertia(fn (AssertableInertia $page) => $page
             ->has('especesSensibles', 1)
             ->where('especesSensibles.0.cd_ref', 60400));
+    }
+
+    /**
+     * M20 : deux likeInsensible chaînés produisaient « A OR B AND C OR D »
+     * (précédence AND/OR de SQL) — sous PostgreSQL (LIKE sensible à la
+     * casse) un taxon ne matchant que par sa seconde colonne était raté.
+     * SQLite (LIKE insensible à la casse) masque le bug : on assert donc
+     * la STRUCTURE SQL — chaque colonne dans son propre groupe
+     * parenthésé, les groupes reliés par OR, jamais « like ? and ».
+     */
+    public function test_like_insensible_groupe_chaque_colonne_reliees_par_or(): void
+    {
+        $sqls = [];
+        DB::listen(function ($query) use (&$sqls): void {
+            $sqls[] = $query->sql;
+        });
+
+        $this->get('/recherche?q=pluvialis')->assertOk();
+        $this->getJson('/recherche/suggestions?q=pluvialis')->assertOk();
+        Especes::especesPagine('pluvialis', 1, 10);
+
+        $requetesLike = collect($sqls)
+            ->filter(fn (string $s) => str_contains($s, 'like ?') && str_contains($s, 'LOWER') && (
+                str_contains($s, 'nom_valide') || str_contains($s, 'nom_cite')
+                || str_contains($s, 'nom_vernaculaire') || str_contains($s, 'nom_scientifique')
+            ));
+        $this->assertNotEmpty($requetesLike, 'aucune requête LIKE/LOWER capturée');
+
+        foreach ($requetesLike as $sql) {
+            // Chaque appel likeInsensible = un groupe (A or LOWER(B)).
+            $this->assertMatchesRegularExpression('/like \? or LOWER\([^)]*\) like \?\)/', $sql);
+            // Jamais de rattachement AND entre deux conditions LIKE.
+            $this->assertStringNotContainsString('like ? and', $sql);
+        }
+
+        // Au moins une requête chaine deux colonnes alternatives : les
+        // groupes sont reliés par OR (avant : « A or B and C or D »).
+        $chainees = $requetesLike->filter(fn (string $s) => str_contains($s, ') or ('));
+        $this->assertNotEmpty($chainees, 'aucun groupe LIKE relié par OR trouvé');
     }
 }

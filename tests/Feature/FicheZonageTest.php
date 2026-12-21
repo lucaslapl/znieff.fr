@@ -269,6 +269,36 @@ class FicheZonageTest extends TestCase
     }
 
     /**
+     * M11 : NULL, '' et le libellé « Autres » en base ne produisent qu'UN
+     * onglet « Autres » — et son compteur est identique au résultat du
+     * clic (avant : jusqu'à 3 onglets « Autres » aux compteurs séparés,
+     * avec clés Vue dupliquées).
+     */
+    public function test_onglet_autres_fusionne_null_vide_et_libelle(): void
+    {
+        DB::table('znieff_especes')->insert([
+            ['zonage_id' => '230009093', 'cd_ref' => 900001, 'nom_cite' => '<i>Espèce sans groupe A</i>', 'groupe_taxo' => null, 'determinante' => true, 'confidentielle' => false],
+            ['zonage_id' => '230009093', 'cd_ref' => 900002, 'nom_cite' => '<i>Espèce sans groupe B</i>', 'groupe_taxo' => '', 'determinante' => true, 'confidentielle' => false],
+            ['zonage_id' => '230009093', 'cd_ref' => 900003, 'nom_cite' => '<i>Espèce libellé Autres</i>', 'groupe_taxo' => 'Autres', 'determinante' => true, 'confidentielle' => false],
+        ]);
+
+        $this->get('/znieff/230009093')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('groupes', 3)
+            ->where('groupes.0.groupe', 'Autres')
+            ->where('groupes.0.n', 3)
+            ->where('groupes.1.groupe', 'Mammifères')
+            ->where('groupes.2.groupe', 'Oiseaux')
+        );
+
+        // Le clic sur l'onglet « Autres » donne exactement ce total.
+        $this->get('/znieff/230009093?groupe=Autres')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('groupeActif', 'Autres')
+            ->where('nbEspeces', 3)
+            ->has('especes', 3)
+        );
+    }
+
+    /**
      * La pagination des espèces conserve le groupe actif dans ses URLs.
      */
     public function test_la_pagination_des_especes_conserve_le_groupe(): void

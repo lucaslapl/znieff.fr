@@ -51,12 +51,10 @@ final class Especes
             ->where('zonage_id', $zonageId)
             ->where('determinante', true)
             ->when($groupe !== null && $groupe !== '' && $groupe !== 'Tous', function ($q) use ($groupe) {
-                // « Autres » en base : groupe_taxo null, vide OU libellé « Autres » (REF_ESPECE)
-                if ($groupe === 'Autres') {
-                    $q->where(fn ($w) => $w->whereNull('groupe_taxo')->orWhere('groupe_taxo', '')->orWhere('groupe_taxo', 'Autres'));
-                } else {
-                    $q->where('groupe_taxo', $groupe);
-                }
+                // M11 : même normalisation que les onglets (groupesZonage) —
+                // « Autres » couvre NULL, vide et libellé « Autres », et le
+                // compteur de l'onglet égale le résultat du clic.
+                $q->whereRaw(self::groupeNormaliseSql().' = ?', [$groupe]);
             });
 
         // Une espèce citée peut apparaître sur plusieurs lignes REF_ESPECE
@@ -116,15 +114,21 @@ final class Especes
      */
     public static function groupesZonage(string $zonageId): array
     {
+        // M11 : GROUP BY sur la valeur NORMALISÉE (voir groupeNormaliseSql)
+        // — NULL, '' et le libellé « Autres » ne font plus qu'UN onglet,
+        // et son compteur est identique au résultat du clic (avant :
+        // jusqu'à 3 onglets « Autres » dupliqués, clés Vue en double).
+        $groupeSql = self::groupeNormaliseSql();
+
         return self::znieffVisibles(self::deptsZonage($zonageId))
             ->where('zonage_id', $zonageId)
             ->where('determinante', true)
-            ->groupBy('groupe_taxo')
+            ->groupByRaw($groupeSql)
             // Même clé de dédoublonnage que especesZonagePagine (voir cleTaxon).
-            ->selectRaw('groupe_taxo, COUNT(DISTINCT '.self::cleTaxon().') AS n')
-            ->orderBy('groupe_taxo')
+            ->selectRaw($groupeSql.' AS groupe, COUNT(DISTINCT '.self::cleTaxon().') AS n')
+            ->orderBy('groupe')
             ->get()
-            ->map(fn ($r) => ['groupe' => self::groupe($r->groupe_taxo), 'n' => (int) $r->n])
+            ->map(fn ($r) => ['groupe' => (string) $r->groupe, 'n' => (int) $r->n])
             ->all();
     }
 
@@ -763,15 +767,38 @@ final class Especes
     }
 
     /**
+     * M11 : expression SQL de normalisation du groupe taxonomique — NULL,
+     * vide (espaces compris) et libellé « Autres » fusionnés en « Autres »,
+     * les autres valeurs trimmées. Partagée par les onglets (GROUP BY de
+     * groupesZonage) et le filtre de liste (especesZonagePagine) pour que
+     * le compteur d'un onglet soit identique au résultat du clic.
+     */
+    private static function groupeNormaliseSql(): string
+    {
+        return "CASE WHEN TRIM(COALESCE(groupe_taxo, '')) IN ('', 'Autres') THEN 'Autres' ELSE TRIM(groupe_taxo) END";
+    }
+
+    /**
      * Condition LIKE insensible à la casse quel que soit le moteur :
      * LIKE brut (collation insensible en production MySQL) + LOWER côté
      * SQL (Postgres local ; SQLite des tests ne baisse que l'ASCII).
      * $colonne est un nom de colonne interne, jamais une saisie utilisateur.
+     *
+     * M20 : la condition est un GROUPE autonome (A OR B) — deux appels
+     * successifs produisent (A OR B) OR (C OR D) et jamais
+     * « A OR B AND C OR D », où la précédence AND/OR de SQL raterait un
+     * taxon ne matchant que par sa seconde colonne (visible sous
+     * PostgreSQL, LIKE sensible à la casse ; masqué sous MySQL/SQLite à
+     * collation CI). Rattachement OR si des conditions précèdent déjà
+     * sur ce builder (appels chaînés = colonnes alternatives), AND sinon.
      */
     private static function likeInsensible(Builder $query, string $colonne, string $terme, string $termeMin): void
     {
-        $query->where($colonne, 'like', $terme)
-            ->orWhereRaw('LOWER('.$colonne.') like ?', [$termeMin]);
+        $boolean = $query->wheres === [] ? 'and' : 'or';
+        $query->where(function ($w) use ($colonne, $terme, $termeMin) {
+            $w->where($colonne, 'like', $terme)
+                ->orWhereRaw('LOWER('.$colonne.') like ?', [$termeMin]);
+        }, null, null, $boolean);
     }
 
     /**

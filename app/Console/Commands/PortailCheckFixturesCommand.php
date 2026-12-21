@@ -64,8 +64,13 @@ class PortailCheckFixturesCommand extends Command
         }
 
         // --- Communes de la 8526 (référentiel INPN, pas de géométrie) ---
-        $nbCommunes = $z2->communes()->count();
-        $this->line(sprintf('  8526 : %s communes rattachées (REF_COM.csv attend 19 dans le département 27).', $nbCommunes));
+        // m10 : compter uniquement les communes du dept 27 — le total
+        // national (20, dont une en Seine-Maritime) ferait échouer le
+        // contrôle sur un import France entière. La valeur attendue (19)
+        // est celle du périmètre de référence --dept=27.
+        $nbCommunes = $z2->communes()->where('dept', '27')->count();
+        $nbNational = $z2->communes()->count();
+        $this->line(sprintf('  8526 : %d communes dans le 27 (attendu 19), %d au national (REF_COM.csv).', $nbCommunes, $nbNational));
         $echecs += $this->comparer('8526 : 19 communes du dept 27 rattachées (REF_COM.csv)', (float) $nbCommunes, 19.0, 0.0, 'communes');
 
         // --- Acquigny × 8401 --------------------------------------------

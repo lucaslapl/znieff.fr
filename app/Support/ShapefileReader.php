@@ -201,6 +201,8 @@ class ShapefileReader
         }
         $parts[] = $numPoints; // borne finale
 
+        $estPolygone = in_array($type, [self::TYPE_POLYGON, self::TYPE_POLYGONZ, self::TYPE_POLYGONM], true);
+
         $pointsOffset = 44 + 4 * $numParts;
         $rings = [];
         for ($p = 0; $p < $numParts; $p++) {
@@ -213,23 +215,32 @@ class ShapefileReader
                     $ring[] = [$xy[1], $xy[2]];
                 }
             }
-            // Un anneau ESRI est fermé par construction ; garde-fou.
-            if (count($ring) >= 3) {
-                $first = $ring[0];
-                $last = $ring[count($ring) - 1];
-                if ($first[0] !== $last[0] || $first[1] !== $last[1]) {
-                    $ring[] = $first;
+            // m9 : la logique « anneau » (fermeture + minimum 4 points)
+            // ne s'applique qu'aux polygones. Une polyligne ouverte ne
+            // doit pas être fermée artificiellement, et une polyligne de
+            // 2-3 points est valide (le minimum est 2, pas 4).
+            if ($estPolygone) {
+                // Un anneau ESRI est fermé par construction ; garde-fou.
+                if (count($ring) >= 3) {
+                    $first = $ring[0];
+                    $last = $ring[count($ring) - 1];
+                    if ($first[0] !== $last[0] || $first[1] !== $last[1]) {
+                        $ring[] = $first;
+                    }
                 }
+                if (count($ring) < 4) {
+                    continue;
+                }
+            } elseif (count($ring) < 2) {
+                continue;
             }
-            if (count($ring) >= 4) {
-                $rings[] = $ring;
-            }
+            $rings[] = $ring;
         }
         if ($rings === []) {
             return null;
         }
 
-        if (in_array($type, [self::TYPE_POLYLINE, self::TYPE_POLYLINEZ, self::TYPE_POLYLINEM], true)) {
+        if (! $estPolygone) {
             return sprintf('MULTILINESTRING(%s)', implode(',', array_map(
                 fn (array $ring): string => sprintf('(%s)', implode(',', array_map(
                     fn (array $pt): string => $this->fmtPair($pt[0], $pt[1]),
@@ -342,7 +353,14 @@ class ShapefileReader
             fseek($this->dbf, $this->dbfHeaderLength + $index * $this->dbfRecordLength);
             $raw = fread($this->dbf, $this->dbfRecordLength);
             if ($raw !== false && strlen($raw) === $this->dbfRecordLength) {
-                $pos = 1; // octet 0 : marqueur de suppression
+                // m9 : octet 0 = marqueur de suppression DBF. 0x2A ('*')
+                // = enregistrement supprimé → on le saute (attributs
+                // vides, la géométrie SHP associée sera ignorée par
+                // l'appelant qui filtre sur attrs vides).
+                if ($raw[0] === "\x2A") {
+                    return [];
+                }
+                $pos = 1;
                 foreach ($this->dbfFields as $field) {
                     $value = substr($raw, $pos, $field['length']);
                     $pos += $field['length'];

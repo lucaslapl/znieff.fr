@@ -178,7 +178,11 @@ final class Habitats
             ->where('ht.cd_ref', $cdRef)
             ->select('h.cd_hab', 'h.cd_typo', 'h.lb_code', 'h.nom_fr', 'ht.type_libelle');
 
-        $total = (int) (clone $query)->distinct()->count('h.cd_hab');
+        // m6 : le total compte les mêmes lignes DISTINCT que les items
+        // (cd_hab + type_libelle) — un même habitat avec deux relations
+        // différentes compte pour 2, pas 1. Sous-requête pour compter
+        // les combinaisons DISTINCT multi-colonnes.
+        $total = (int) DB::query()->fromSub((clone $query)->distinct(), 'sub')->count();
         $derniere = max(1, (int) ceil($total / $parPage));
         $page = min(max(1, $page), $derniere);
 
@@ -186,6 +190,8 @@ final class Habitats
             ->distinct()
             ->orderBy('h.cd_typo')
             ->orderBy('h.lb_code')
+            ->orderBy('h.cd_hab')
+            ->orderBy('ht.type_libelle')
             ->forPage($page, $parPage)
             ->get()
             ->map(fn ($r) => [

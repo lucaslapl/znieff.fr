@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -27,6 +28,10 @@ final class Exports
      * CSV en flux. $lignes : itérateur de tableaux associatifs indexés
      * dans l'ordre de $entetes.
      *
+     * m8 : les cellules commençant par =, +, -, @ sont préfixées d'une
+     * apostrophe — sans cela, Excel/LibreOffice les interpréteraient
+     * comme des formules à l'ouverture (injection CSV).
+     *
      * @param  array<int, string>  $entetes
      * @param  iterable<int, array<int, string|null>>  $lignes
      */
@@ -39,9 +44,9 @@ final class Exports
                     return;
                 }
                 fwrite($sortie, "\xEF\xBB\xBF"); // BOM UTF-8 (Excel)
-                fputcsv($sortie, $entetes, ';');
+                fputcsv($sortie, array_map(self::neutraliserFormule(...), $entetes), ';');
                 foreach ($lignes as $ligne) {
-                    fputcsv($sortie, $ligne, ';');
+                    fputcsv($sortie, array_map(self::neutraliserFormule(...), $ligne), ';');
                 }
                 fclose($sortie);
             },
@@ -56,6 +61,10 @@ final class Exports
      * geometry — geometry à null si le précalcul manque, jamais
      * inventée).
      *
+     * m8 : JSON_INVALID_UTF8_SUBSTITUTE remplace les séquences UTF-8
+     * invalides au lieu de faire échouer json_encode (false → feature
+     * silencieusement omise) ; un false résiduel est journalisé.
+     *
      * @param  iterable<int, array{type: string, properties: array<string, mixed>, geometry: array<string, mixed>|null}>  $features
      */
     public static function geojson(string $nomFichier, iterable $features): StreamedResponse
@@ -65,7 +74,13 @@ final class Exports
                 echo '{"type":"FeatureCollection","name":"portail-znieff","features":[';
                 $premier = true;
                 foreach ($features as $feature) {
-                    echo ($premier ? '' : ',').json_encode($feature, JSON_UNESCAPED_UNICODE);
+                    $json = json_encode($feature, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+                    if ($json === false) {
+                        Log::warning('Export GeoJSON : json_encode a échoué sur une feature.', ['feature' => $feature]);
+
+                        continue;
+                    }
+                    echo ($premier ? '' : ',').$json;
                     $premier = false;
                 }
                 echo ']}';
@@ -73,6 +88,23 @@ final class Exports
             $nomFichier,
             ['Content-Type' => 'application/geo+json; charset=UTF-8'],
         );
+    }
+
+    /**
+     * m8 : neutralise une cellule CSV contre l'injection de formule
+     * tableur — préfixe d'une apostrophe si la valeur commence par
+     * =, +, -, @ (interprétés comme formule par Excel/LibreOffice).
+     */
+    private static function neutraliserFormule(?string $valeur): ?string
+    {
+        if ($valeur === null || $valeur === '') {
+            return $valeur;
+        }
+
+        return match ($valeur[0]) {
+            '=', '+', '-', '@' => "'".$valeur,
+            default => $valeur,
+        };
     }
 
     /**

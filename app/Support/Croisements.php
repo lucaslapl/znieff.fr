@@ -198,7 +198,8 @@ final class Croisements
         $query = DB::table('ap_zonages as p')
             ->join('zonages as z', 'z.id', '=', 'p.zonage_id')
             ->where('p.ap_id', $apId)
-            ->orderByDesc('p.surface_ha');
+            ->orderByDesc('p.surface_ha')
+            ->orderBy('z.id');
 
         $total = (int) (clone $query)->count();
         $derniere = max(1, (int) ceil($total / $parPage));
@@ -231,7 +232,8 @@ final class Croisements
         $query = DB::table('ap_natura as p')
             ->join('natura_sites as n', 'n.code', '=', 'p.site_code')
             ->where('p.ap_id', $apId)
-            ->orderByDesc('p.surface_ha');
+            ->orderByDesc('p.surface_ha')
+            ->orderBy('n.code');
 
         $total = (int) (clone $query)->count();
         $derniere = max(1, (int) ceil($total / $parPage));
@@ -267,7 +269,13 @@ final class Croisements
             ->join('ap_natura as p', 'p.site_code', '=', 'h.site_code')
             ->where('p.ap_id', $apId);
 
-        $total = (int) (clone $base)->distinct()->count('h.cd_ue');
+        // m6 : le total compte les mêmes groupes que les items
+        // (cd_ue + nom + prioritaire) — un même code EUR avec deux
+        // libellés différents compte pour 2, pas 1.
+        $total = (int) DB::query()->fromSub(
+            (clone $base)->groupBy('h.cd_ue', 'h.nom', 'h.prioritaire')->select('h.cd_ue'),
+            'sub'
+        )->count();
         $derniere = max(1, (int) ceil($total / $parPage));
         $page = min(max(1, $page), $derniere);
 
@@ -275,6 +283,8 @@ final class Croisements
             ->groupBy('h.cd_ue', 'h.nom', 'h.prioritaire')
             ->select('h.cd_ue', 'h.nom', 'h.prioritaire', DB::raw('MAX(h.cd_hab) as cd_hab'), DB::raw('COUNT(DISTINCT h.site_code) as nb_sites'))
             ->orderBy('h.cd_ue')
+            ->orderBy('h.nom')
+            ->orderBy('h.prioritaire')
             ->forPage($page, $parPage)
             ->get()
             ->map(fn ($r) => [
@@ -433,7 +443,8 @@ final class Croisements
         return DB::table('zonage_communes as p')
             ->join('communes as c', 'c.insee', '=', 'p.insee')
             ->where('p.zonage_id', $zonageId)
-            ->orderBy('c.nom');
+            ->orderBy('c.nom')
+            ->orderBy('c.insee');
     }
 
     /**
@@ -447,7 +458,8 @@ final class Croisements
         return DB::table($pivot.' as p')
             ->join('communes as c', 'c.insee', '=', 'p.insee')
             ->where('p.'.$idCol, $id)
-            ->orderByDesc('p.surface_ha');
+            ->orderByDesc('p.surface_ha')
+            ->orderBy('c.insee');
     }
 
     /**

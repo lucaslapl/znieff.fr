@@ -167,7 +167,11 @@ Route::get('/natura/{code}', [NaturaSiteController::class, 'show'])
     ->name('natura.show');
 
 // DOCOB du site Natura 2000 : servi UNIQUEMENT via cette route filtrée
-// (jamais d'URL statique) — un site à espèces sensibles renvoie 404.
+// (jamais d'URL statique). Document public INPN déjà diffusé — servi dès
+// que le fichier existe localement, SANS volet sensibilité (décision
+// éditoriale déc. 2026, cf. AGENTS.md et Especes::docobSitesNatura) ;
+// retrait au cas par cas sur demande. Seules les données de présence
+// d'espèces sensibles restent filtrées (règle SINP absolue).
 Route::get('/natura/{code}/docob.pdf', [NaturaSiteController::class, 'docob'])
     ->where('code', '[Ff][Rr][0-9a-zA-Z]{6,10}')
     ->name('natura.docob');

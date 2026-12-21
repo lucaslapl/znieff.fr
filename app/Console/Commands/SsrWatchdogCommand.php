@@ -31,7 +31,7 @@ class SsrWatchdogCommand extends Command
             $this->stopProcess();
             $this->attendrePortLibre($url);
 
-            return $this->startProcess();
+            return $this->startProcess($url);
         }
 
         if ($this->isHealthy($url)) {
@@ -42,7 +42,13 @@ class SsrWatchdogCommand extends Command
 
         $this->warn('SSR : serveur injoignable, relance en cours…');
 
-        return $this->startProcess();
+        // m11 : arrêter l'ancien processus non sain avant de relancer —
+        // sinon il peut garder le port (EADDRINUSE) et répondre encore
+        // au health-check avec l'ancien bundle.
+        $this->stopProcess();
+        $this->attendrePortLibre($url);
+
+        return $this->startProcess($url);
     }
 
     private function isHealthy(string $url): bool
@@ -54,7 +60,7 @@ class SsrWatchdogCommand extends Command
         }
     }
 
-    private function startProcess(): int
+    private function startProcess(string $url): int
     {
         $nodeBin = $this->nodeBin();
         if ($nodeBin === null) {
@@ -113,16 +119,43 @@ class SsrWatchdogCommand extends Command
 
         $this->info('SSR : processus lancé (pid '.$pid.', log '.$log.').');
 
-        // Lit brièvement la fin du log pour signaler un échec de démarrage immédiat.
-        usleep(900000);
+        // m11 : vérifier que le processus répond réellement sur /health
+        // avant de rendre SUCCESS — un exec() qui « réussit » ne garantit
+        // pas que node a démarré ni que le bundle répond.
+        for ($i = 0; $i < 20; $i++) {
+            usleep(500_000); // 500 ms × 20 = 10 s max
+            if ($this->isHealthy($url)) {
+                $this->info('SSR : serveur opérationnel après relance.');
 
+                return self::SUCCESS;
+            }
+            // Si le PID est mort, inutile d'attendre davantage.
+            if ($pid !== '' && ! $this->pidVivant((int) $pid)) {
+                break;
+            }
+        }
+
+        $this->error('SSR : le processus ne répond pas sur /health après 10 s.');
         if (is_file($log) && filesize($log) > 0) {
             $this->line('--- fin du log ---');
             $this->line(implode(PHP_EOL, array_slice(file($log), -12)));
             $this->line('--- fin du log ---');
         }
 
-        return self::SUCCESS;
+        return self::FAILURE;
+    }
+
+    /**
+     * m11 : le PID est-il toujours vivant ?
+     */
+    private function pidVivant(int $pid): bool
+    {
+        if ($pid <= 0) {
+            return false;
+        }
+        exec(sprintf('kill -0 %d 2>/dev/null', $pid), $output, $code);
+
+        return $code === 0;
     }
 
     private function stopProcess(): void

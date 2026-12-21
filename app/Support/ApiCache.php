@@ -31,9 +31,12 @@ class ApiCache
     }
 
     /**
-     * Clé de cache d'une requête GET : epoch + méthode + chemin + query
-     * string triée (l'ordre des paramètres ne doit pas multiplier les
-     * clés). La méthode fait partie de la clé : un HEAD ne doit jamais
+     * Clé de cache d'une requête GET : epoch + host + méthode + chemin +
+     * query string triée (l'ordre des paramètres ne doit pas multiplier
+     * les clés). Le host fait partie de la clé : les corps contiennent
+     * des URLs absolues générées par route() — une réponse mise en cache
+     * pour znieff.fr ne doit jamais être servie sur www.znieff.fr.
+     * La méthode fait partie de la clé : un HEAD ne doit jamais
      * partager l'entrée d'un GET.
      */
     public static function key(Request $request): string
@@ -42,7 +45,7 @@ class ApiCache
         ksort($params);
 
         return 'portail:apiv1:'.self::epoch().':'
-            .md5($request->getMethod().' '.$request->getPathInfo().'?'.http_build_query($params));
+            .md5($request->getHost().' '.$request->getMethod().' '.$request->getPathInfo().'?'.http_build_query($params));
     }
 
     /**

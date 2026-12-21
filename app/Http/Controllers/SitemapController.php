@@ -44,7 +44,7 @@ class SitemapController extends Controller
         // Colonnes du référentiel datées (table referentiel_imports,
         // déjà lue par le pied de page) ; null = première importation pas encore tracée.
         $this->lastmod = [];
-        foreach (['znieff', 'natura', 'aires', 'adminexpress', 'bdc', 'inpg', 'habref'] as $source) {
+        foreach (['znieff', 'natura', 'aires', 'adminexpress', 'bdc', 'inpg', 'habref', 'sensibilite', 'taxref'] as $source) {
             $ligne = ReferentielImport::query()->where('source', $source)->first(['importe_le']);
             $this->lastmod[$source] = $ligne?->importe_le?->toDateString();
         }
@@ -100,17 +100,26 @@ class SitemapController extends Controller
         }
 
         // Le référentiel daté dont la famille dérive (lastmod du lot).
-        $source = match ($famille) {
-            'communes' => 'adminexpress',
-            'znieff' => 'znieff',
-            'natura' => 'natura',
-            'ap' => 'aires',
-            'especes' => 'bdc',
-            'geologie' => 'inpg',
-            'habitats' => 'habref',
-            default => null,
+        // m2 : pour « especes », les URLs dépendent de la BDC, de la
+        // sensibilité SINP et du flag confidentielle des znieff_especes —
+        // on prend le max des dates de ces trois sources.
+        $sources = match ($famille) {
+            'communes' => ['adminexpress'],
+            'znieff' => ['znieff'],
+            'natura' => ['natura'],
+            'ap' => ['aires'],
+            'especes' => ['bdc', 'sensibilite', 'znieff'],
+            'geologie' => ['inpg'],
+            'habitats' => ['habref'],
+            default => [],
         };
-        $lastmod = $source !== null ? ($this->lastmod[$source] ?? null) : null;
+        $lastmod = null;
+        foreach ($sources as $source) {
+            $date = $this->lastmod[$source] ?? null;
+            if ($date !== null && ($lastmod === null || $date > $lastmod)) {
+                $lastmod = $date;
+            }
+        }
 
         $lignes = '';
         foreach ($urls as $url) {
@@ -132,15 +141,32 @@ class SitemapController extends Controller
         // /recherche et les résultats filtrés (?q=) sont noindex : on bloque
         // aussi leur crawl (budget de crawl). Idem pour l'autocomplétion JSON
         // (/recherche/suggestions), les exports (?export=) et les pages de
-        // pagination (?page=, ?page_especes=, ?groupe= — canonicalisées vers
-        // la première page).
+        // pagination (tous les paramètres page*=, en première position ? ou
+        // après un autre paramètre & — canonicalisées vers la première page).
         $contenu = "User-agent: *\n"
             ."Disallow: /recherche\n"
             ."Disallow: /*?q=\n"
             ."Disallow: /*?export=\n"
             ."Disallow: /*?page=\n"
+            ."Disallow: /*&page=\n"
             ."Disallow: /*?page_especes=\n"
+            ."Disallow: /*&page_especes=\n"
+            ."Disallow: /*?page_communes=\n"
+            ."Disallow: /*&page_communes=\n"
+            ."Disallow: /*?page_habitats=\n"
+            ."Disallow: /*&page_habitats=\n"
+            ."Disallow: /*?page_zonages=\n"
+            ."Disallow: /*&page_zonages=\n"
+            ."Disallow: /*?page_natura=\n"
+            ."Disallow: /*&page_natura=\n"
+            ."Disallow: /*?page_aires=\n"
+            ."Disallow: /*&page_aires=\n"
+            ."Disallow: /*?page_inpg=\n"
+            ."Disallow: /*&page_inpg=\n"
+            ."Disallow: /*?page_voisines=\n"
+            ."Disallow: /*&page_voisines=\n"
             ."Disallow: /*?groupe=\n"
+            ."Disallow: /*&groupe=\n"
             ."Allow: /api/doc\n"
             ."Disallow: /api/\n"
             .'Sitemap: '.url('/sitemap.xml')."\n";
@@ -161,7 +187,12 @@ class SitemapController extends Controller
      */
     private function urls(string $famille, int $lot): ?array
     {
+        // m1 : la famille « pages » n'a qu'un seul lot — tout N > 1 → 404.
         if ($famille === 'pages') {
+            if ($lot !== 1) {
+                return null;
+            }
+
             return array_map(
                 fn (array $p): string => $this->loc((string) $p['url']),
                 $this->pages(),
@@ -232,6 +263,7 @@ class SitemapController extends Controller
             route('geologie.index'),
             route('habitats.index'),
             route('organismes.index'),
+            route('especes.index'),
         ];
 
         foreach ($departements as $dept) {
@@ -240,6 +272,7 @@ class SitemapController extends Controller
             $urls[] = route('znieff.index').'?dept='.$dept;
             $urls[] = route('natura.index').'?dept='.$dept;
             $urls[] = route('ap.index').'?dept='.$dept;
+            $urls[] = route('geologie.index').'?dept='.$dept;
         }
 
         return array_map(fn (string $u): array => ['url' => $u], $urls);

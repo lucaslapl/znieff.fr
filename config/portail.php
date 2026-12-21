@@ -343,10 +343,11 @@ return [
 
     /*
     | Stockage local des DOCOB Natura 2000 (INPN/MNHN) : HORS public/, servis
-    | uniquement via la route filtrée /natura/{code}/docob.pdf
-    | (NaturaSiteController@docob) qui bloque les sites à espèces sensibles
-    | côté requête — un DOCOB sensible ne doit pas être accessible par une
-    | URL statique devinable.
+    | uniquement via la route /natura/{code}/docob.pdf
+    | (NaturaSiteController@docob). Documents publics déjà diffusés par l'INPN —
+    | servis dès que le fichier existe, SANS volet sensibilité (décision
+    | éditoriale déc. 2026, cf. AGENTS.md) ; retrait au cas par cas sur demande.
+    | Seules les données de présence d'espèces sensibles restent filtrées.
     */
     'stockage_docob' => storage_path('app/portail/docob/natura'),
 

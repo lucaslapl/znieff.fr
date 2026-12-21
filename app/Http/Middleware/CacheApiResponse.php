@@ -32,6 +32,19 @@ class CacheApiResponse
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // m5 : HEAD reçoit ETag + Cache-Control (mêmes en-têtes que le GET
+        // correspondant) mais n'est ni lu ni écrit dans le cache — Symfony
+        // vide son corps avant ce middleware, le stocker empoisonnerait
+        // l'entrée du GET.
+        if ($request->isMethod('HEAD')) {
+            $response = $next($request);
+            $ttl = (int) config('portail.api.cache_ttl', 3600);
+            $response->setEtag('"'.hash('sha256', (string) $response->getContent()).'"');
+            $response->headers->set('Cache-Control', 'public, max-age='.$ttl.', must-revalidate');
+
+            return $response;
+        }
+
         if (! $request->isMethod('GET')) {
             return $next($request);
         }
@@ -54,6 +67,12 @@ class CacheApiResponse
      * Poser ETag + Cache-Control, répondre 304 sur If-None-Match, et
      * mettre en cache la réponse si elle vient d'être calculée.
      *
+     * m5 : If-None-Match est évalué par Response::isNotModified() (gère
+     * les listes d'ETags, les formes faibles W/"…" et « * »), plus par
+     * une égalité stricte maison. Cache-Control porte must-revalidate :
+     * après une invalidation d'epoch (import), navigateurs et proxies
+     * revalident au lieu de servir une réponse périmée jusqu'à 1 h.
+     *
      * Une réponse au corps vide n'est jamais stockée : un point d'entrée
      * de cette API renvoie toujours au moins {"data":[]} — un corps vide
      * signale un problème, on le sert sans le figer en cache.
@@ -66,15 +85,15 @@ class CacheApiResponse
         $etag = '"'.hash('sha256', $content).'"';
 
         $response->setEtag($etag);
-        $response->headers->set('Cache-Control', 'public, max-age='.$ttl);
+        $response->headers->set('Cache-Control', 'public, max-age='.$ttl.', must-revalidate');
 
-        if (trim((string) $request->headers->get('If-None-Match')) === $etag) {
+        if ($response->isNotModified($request)) {
             // 304 sans corps : jamais stocké (le cache ne contient que la
             // réponse complète, il reste tel quel pour les requêtes futures).
-            return response('', 304, [
-                'ETag' => $etag,
-                'Cache-Control' => 'public, max-age='.$ttl,
-            ]);
+            $response->setContent('');
+            $response->setStatusCode(304);
+
+            return $response;
         }
 
         if ($store && $response->isSuccessful() && $content !== '') {

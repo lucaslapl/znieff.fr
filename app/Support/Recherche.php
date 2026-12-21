@@ -89,12 +89,17 @@ final class Recherche
     }
 
     /**
-     * Identifiant ZNIEFF plausible (national 9-12 chiffres ou ancien
-     * numéro régional 4-8 chiffres) ?
+     * Identifiant ZNIEFF plausible : 4 à 12 caractères alphanumériques —
+     * identifiant national numérique (ex. 230009093), ancien numéro
+     * régional (ex. 8526) et identifiants avec lettres des ZNIEFF
+     * marines (ex. 03M000017). Aligné sur la contrainte de route
+     * `[0-9A-Za-z]{4,12}` (M7) : avec un prédicat numérique seul,
+     * chercher un identifiant alphanumérique n'ajoutait aucune clause
+     * sur l'id et la zone était introuvable par son identifiant.
      */
     public static function estIdentifiantZnieff(string $q): bool
     {
-        return (bool) preg_match('/^\d{4,12}$/', $q);
+        return (bool) preg_match('/^[0-9A-Za-z]{4,12}$/', $q);
     }
 
     /**

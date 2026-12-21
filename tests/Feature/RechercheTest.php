@@ -74,6 +74,42 @@ class RechercheTest extends TestCase
         $this->get('/recherche?q=230009093')->assertRedirect(route('znieff.show', '230009093'));
     }
 
+    /**
+     * M7 : un identifiant ZNIEFF alphanumérique (ZNIEFF marine, ex.
+     * 03M000017) doit retrouver sa zone — le prédicat n'acceptait que
+     * des chiffres, donc aucune clause sur l'id n'était posée et la
+     * zone était introuvable par son identifiant.
+     */
+    public function test_identifiant_znieff_alphanumerique_reduit_vers_sa_fiche(): void
+    {
+        $this->semeZnieffMarine();
+
+        $this->get('/recherche?q=03M000017')->assertRedirect(route('znieff.show', '03M000017'));
+    }
+
+    /**
+     * M7 (variante liste) : /znieff?q= doit aussi lister la zone quand
+     * le terme est son identifiant alphanumérique.
+     */
+    public function test_liste_znieff_trouve_un_identifiant_alphanumerique(): void
+    {
+        $this->semeZnieffMarine();
+
+        $this->get('/znieff?q=03M000017')->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Zonages/Index')
+            ->has('zonages', 1)
+            ->where('zonages.0.id', '03M000017'));
+    }
+
+    /** ZNIEFF marine au identifiant alphanumérique (format réel INPN). */
+    private function semeZnieffMarine(): void
+    {
+        DB::table('zonages')->insert([
+            'id' => '03M000017', 'famille' => 'z2', 'nom' => 'Zone marine test',
+            'superficie_ref_ha' => 1200.0, 'territoire' => 'metrop', 'volet' => 'MER',
+        ]);
+    }
+
     public function test_code_natura_et_identifiant_ap_redirigent(): void
     {
         $this->get('/recherche?q=FR2300128')->assertRedirect(route('natura.show', 'FR2300128'));

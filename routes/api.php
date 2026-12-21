@@ -42,7 +42,11 @@ Route::prefix('v1')
 
         Route::get('/communes', [CommunesController::class, 'index'])->name('communes.index');
         Route::get('/communes/{insee}', [CommunesController::class, 'show'])
-            ->where('insee', '[0-9]{2}[0-9A-B]{3}')
+            // M2 : codes INSEE corses 2Axxx / 2Bxxx (ex. Ajaccio 2A004) —
+            // la classe [0-9]{2} en tête les excluait tous (404
+            // systématique). Alternance compatible regex JavaScript
+            // (Ziggy/SSR) : pas de drapeau inline.
+            ->where('insee', '[0-9]{2}[0-9A-B]{3}|2[AB][0-9]{3}')
             ->name('communes.show');
 
         Route::get('/znieff', [ZonagesController::class, 'index'])->name('znieff.index');

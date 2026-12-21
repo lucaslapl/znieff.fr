@@ -99,6 +99,26 @@ class ApiV1Test extends TestCase
         $this->assertSame($epoch + 1, ApiCache::epoch());
     }
 
+    /**
+     * M2 : les communes corses (INSEE 2Axxx / 2Bxxx, ex. Ajaccio 2A004)
+     * ne doivent plus être en 404 sur l'API — la contrainte de route
+     * exigeait deux chiffres en tête. Un code invalide reste rejeté.
+     */
+    public function test_commune_corse_servie_par_son_code_insee(): void
+    {
+        DB::table('communes')->insert([
+            'insee' => '2A004', 'slug' => 'ajaccio', 'nom' => 'Ajaccio', 'dept' => '2A',
+        ]);
+
+        $this->getJson('/api/v1/communes/2A004')
+            ->assertOk()
+            ->assertJsonPath('data.commune.insee', '2A004')
+            ->assertJsonPath('data.commune.nom', 'Ajaccio');
+
+        $this->getJson('/api/v1/communes/2C004')->assertStatus(404);
+        $this->getJson('/api/v1/communes/ABCDE')->assertStatus(404);
+    }
+
     public function test_commune_show_avec_zonages_natura_aires(): void
     {
         $reponse = $this->getJson('/api/v1/communes/27375');

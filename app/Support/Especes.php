@@ -214,40 +214,44 @@ final class Especes
      * et confidentiels (filtres absolus posés côté requête, comptage
      * compris, dans znieffVisibles / naturaVisibles).
      *
-     * @return array{znieff: array<string, int>, natura_especes: array<string, int>, natura_habitats: array<string, int>}
+     * M10 : alignés sur les listes des fiches zone/site — sensibilité
+     * appréciée sur les départements de la ZONE (ou du site), pas ceux de
+     * la commune consultée (une zone interdépartementale avait un compteur
+     * différent selon la commune depuis laquelle on la regardait) ; même
+     * clé de comptage que les listes (compteEspecesZonage / cleTaxon pour
+     * les ZNIEFF, lignes brutes comme paginer() pour Natura).
+     *
+     * @return array{znieff: array<array-key, int>, natura_especes: array<array-key, int>, natura_habitats: array<array-key, int>}
      */
     public static function compteursCommune(string $insee): array
     {
-        $dept = DB::table('communes')->where('insee', $insee)->value('dept');
-        $depts = is_string($dept) && $dept !== '' ? [$dept] : null;
+        $znieff = [];
+        foreach (DB::table('zonage_communes')->where('insee', $insee)->pluck('zonage_id') as $zid) {
+            // Même compteur que le chapeau « N espèces déterminantes » de
+            // la fiche zone (compteEspecesZonage) — filtres inclus.
+            $n = self::compteEspecesZonage($zid);
+            if ($n > 0) {
+                $znieff[$zid] = $n;
+            }
+        }
 
-        $znieff = self::znieffVisibles($depts)
-            ->join('zonage_communes as p', 'p.zonage_id', '=', 'znieff_especes.zonage_id')
-            ->where('p.insee', $insee)
-            ->where('znieff_especes.determinante', true)
-            ->groupBy('znieff_especes.zonage_id')
-            ->selectRaw('znieff_especes.zonage_id AS zid, COUNT(DISTINCT znieff_especes.cd_ref) AS n')
-            ->pluck('n', 'zid')
-            ->map(fn ($n) => (int) $n)
-            ->all();
-
-        $naturaEsp = self::naturaVisibles($depts)
-            ->join('natura_communes as p', 'p.site_code', '=', 'natura_especes.site_code')
-            ->where('p.insee', $insee)
-            ->groupBy('natura_especes.site_code')
-            ->selectRaw('natura_especes.site_code AS sid, COUNT(DISTINCT natura_especes.code_n2000) AS n')
-            ->pluck('n', 'sid')
-            ->map(fn ($n) => (int) $n)
-            ->all();
-
-        $naturaHab = DB::table('natura_habitats as h')
-            ->join('natura_communes as p', 'p.site_code', '=', 'h.site_code')
-            ->where('p.insee', $insee)
-            ->groupBy('h.site_code')
-            ->selectRaw('h.site_code AS sid, COUNT(DISTINCT h.cd_ue) AS n')
-            ->pluck('n', 'sid')
-            ->map(fn ($n) => (int) $n)
-            ->all();
+        $naturaEsp = [];
+        $naturaHab = [];
+        foreach (DB::table('natura_communes')->where('insee', $insee)->pluck('site_code') as $sid) {
+            // Même total que la liste du site (especesNaturaPagine via
+            // paginer() : lignes brutes, pas de DISTINCT code_n2000).
+            $n = (int) self::naturaVisibles(self::deptsSiteNatura($sid))
+                ->where('site_code', $sid)
+                ->count();
+            if ($n > 0) {
+                $naturaEsp[$sid] = $n;
+            }
+            // Idem pour les habitats (habitatsNaturaPagine : lignes brutes).
+            $h = (int) DB::table('natura_habitats')->where('site_code', $sid)->count();
+            if ($h > 0) {
+                $naturaHab[$sid] = $h;
+            }
+        }
 
         return [
             'znieff' => $znieff,

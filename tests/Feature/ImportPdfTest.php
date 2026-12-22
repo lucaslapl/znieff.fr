@@ -78,6 +78,21 @@ class ImportPdfTest extends TestCase
         $this->assertSame(2, (int) ReferentielImport::where('source', 'pdf')->value('nb_entites'));
     }
 
+    public function test_perimetre_national_vide_est_refuse_sans_purge(): void
+    {
+        DB::table('zonages')->delete();
+        file_put_contents($this->stockage.'/sentinelle.pdf', 'sentinelle');
+
+        try {
+            app(InpnImportService::class)->importPdf(null);
+            $this->fail('Un périmètre national vide aurait dû être refusé.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Périmètre PDF ZNIEFF vide', $e->getMessage());
+        }
+
+        $this->assertFileExists($this->stockage.'/sentinelle.pdf');
+    }
+
     public function test_mode_dept_destructif_purge_table_et_stockage(): void
     {
         $service = app(InpnImportService::class);

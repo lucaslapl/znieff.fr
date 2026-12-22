@@ -69,16 +69,14 @@ class PortailImportInpnCommand extends Command
 
             return self::FAILURE;
         }
-        if ($dept !== null) {
+        if ($dept !== null && (int) DB::table('communes')->count() > 0) {
             $comptees = (int) DB::table('communes')->where('dept', $dept)->count();
             if ($comptees === 0) {
                 $this->error("Aucune commune du département {$dept} : lancez d'abord `portail:refresh-communes --dept={$dept}`.");
 
                 return self::FAILURE;
             }
-            if ((int) DB::table('communes')->count() > 0) {
-                $this->warn('Mode départemental ('.$dept.') : périmètre de table destructif — la table ne contiendra plus que ce département.');
-            }
+            $this->warn('Mode départemental ('.$dept.') : périmètre de table destructif — la table ne contiendra plus que ce département.');
         }
 
         $tick = fn () => null;

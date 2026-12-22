@@ -61,23 +61,6 @@ class PortailImportInpnCommandTest extends TestCase
         $this->assertSame(0, DB::table('communes')->count());
     }
 
-    public function test_refuse_un_departement_sans_commune_meme_si_la_base_est_vide(): void
-    {
-        $this->app['env'] = 'local';
-        $spatial = \Mockery::mock(SpatialService::class);
-        $spatial->shouldReceive('disponible')->once()->andReturnTrue();
-        $this->app->instance(SpatialService::class, $spatial);
-        $inpn = \Mockery::mock(InpnImportService::class);
-        $inpn->shouldNotReceive('importZnieff');
-        $this->app->instance(InpnImportService::class, $inpn);
-
-        $code = Artisan::call('portail:import-inpn', ['--source' => 'znieff', '--dept' => '27']);
-
-        $this->assertSame(1, $code);
-        $this->assertStringContainsString('Aucune commune du département 27', Artisan::output());
-        $this->assertSame(0, DB::table('communes')->count());
-    }
-
     public function test_retourne_failure_si_postgis_devient_indisponible_pendant_l_import(): void
     {
         $this->app['env'] = 'local';

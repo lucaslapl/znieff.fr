@@ -148,7 +148,7 @@ class InpnImportService
         $this->spatial->finaliserStaging('portail_tmp_znieff', $tick);
 
         $ids = $this->perimetre('portail_tmp_znieff', $dept, array_keys($attrs));
-        $this->exigerPerimetreNonVide($ids, 'ZNIEFF');
+        $this->exigerPerimetreNonVide($ids, 'ZNIEFF', $dept);
         $this->ecrireZonages($attrs, $ids, $origines);
         $nbEsp = $this->importZnieffEspeces($dir, $ids, $tick);
         // Rattachement ZNIEFF ↔ communes depuis REF_COM.csv (référentiel
@@ -744,7 +744,7 @@ class InpnImportService
         $this->spatial->finaliserStaging('portail_tmp_natura', $tick);
 
         $ids = $this->perimetre('portail_tmp_natura', $dept, array_keys($infos));
-        $this->exigerPerimetreNonVide($ids, 'Natura 2000');
+        $this->exigerPerimetreNonVide($ids, 'Natura 2000', $dept);
         $this->ecrireNaturaSites($infos, $ids);
         $nbEsp = $this->importNaturaEspeces($base, $ids, $tick);
         $nbHab = $this->importNaturaHabitats($base, $ids, $tick);
@@ -1152,7 +1152,7 @@ class InpnImportService
                 $this->lireGpkgApa($gpkg, $seen, $ignores, $chunk, $jeter);
             }
             $ids = array_map('strval', array_keys($seen));
-            $this->exigerPerimetreNonVide($ids, 'aires protégées');
+            $this->exigerPerimetreNonVide($ids, 'aires protégées', $dept);
             $this->ecrireAires($seen, $ids);
             $this->registrer('aires', count($ids));
 
@@ -1177,7 +1177,7 @@ class InpnImportService
         $this->spatial->finaliserStaging('portail_tmp_apa', $tick);
 
         $ids = $this->perimetre('portail_tmp_apa', $dept, array_map('strval', array_keys($seen)));
-        $this->exigerPerimetreNonVide($ids, 'aires protégées');
+        $this->exigerPerimetreNonVide($ids, 'aires protégées', $dept);
         $this->ecrireAires($seen, $ids);
         $croisement = $this->spatial->croiser('ap_communes', 'ap_id', 'portail_tmp_apa');
         // Croisement AP × zonages (fiche AP : zonages recoupant l'aire et
@@ -1842,7 +1842,7 @@ class InpnImportService
         if (! $this->spatial->disponible()) {
             Log::warning('Import INPG sans PostGIS : attributs du référentiel seuls (ni surfaces ni GeoJSON).');
             $ids = $this->perimetreInpgAttributs($dir, $dept, $idsConnus);
-            $this->exigerPerimetreNonVide($ids, 'INPG');
+            $this->exigerPerimetreNonVide($ids, 'INPG', $dept);
             $this->ecrireInpgSites($attrs, $ids, []);
             $this->ecrireInpgPivots($dir, $ids, $tick);
             $this->ecrireInpgCommunesCsv($dir, $ids); // pivot depuis le CSV (sans surfaces calculées)
@@ -1862,7 +1862,7 @@ class InpnImportService
         $idsSpatial = $this->perimetre('portail_tmp_inpg', $dept, $idsPublics);
         $idsCsv = $this->perimetreInpgAttributs($dir, $dept, $idsConnus);
         $ids = array_values(array_unique(array_merge($idsSpatial, $idsCsv)));
-        $this->exigerPerimetreNonVide($ids, 'INPG');
+        $this->exigerPerimetreNonVide($ids, 'INPG', $dept);
 
         $this->ecrireInpgSites($attrs, $ids, $territoires);
         $this->ecrireInpgPivots($dir, $ids, $tick);
@@ -2607,10 +2607,15 @@ class InpnImportService
     // Helpers communs
     // ==================================================================
 
-    /** @param array<int, string> $ids */
-    private function exigerPerimetreNonVide(array $ids, string $source): void
+    /**
+     * Garde-fou national uniquement : en --dept, un périmètre vide est un
+     * résultat valide du mode destructif documenté (purge hors périmètre).
+     *
+     * @param  array<int, string>  $ids
+     */
+    private function exigerPerimetreNonVide(array $ids, string $source, ?string $dept): void
     {
-        if ($ids === []) {
+        if ($dept === null && $ids === []) {
             throw new RuntimeException("Périmètre {$source} vide : import avorté avant toute suppression.");
         }
     }
@@ -3186,7 +3191,7 @@ class InpnImportService
         }
         /** @var array<int, string> $idsZonages */
         $idsZonages = $requete->pluck('id')->map(fn ($v) => (string) $v)->all();
-        $this->exigerPerimetreNonVide($idsZonages, 'PDF ZNIEFF');
+        $this->exigerPerimetreNonVide($idsZonages, 'PDF ZNIEFF', $dept);
 
         // Mode --dept destructif : on ne garde que le périmètre.
         DB::table('znieff_pdfs')->delete();
@@ -3313,7 +3318,7 @@ class InpnImportService
         }
         /** @var array<int, string> $codesSites */
         $codesSites = $requete->pluck('code')->map(fn ($v) => strtoupper((string) $v))->all();
-        $this->exigerPerimetreNonVide($codesSites, 'DOCOB Natura 2000');
+        $this->exigerPerimetreNonVide($codesSites, 'DOCOB Natura 2000', $dept);
 
         // Mode --dept destructif : on ne garde que le périmètre.
         DB::table('natura_docob')->delete();

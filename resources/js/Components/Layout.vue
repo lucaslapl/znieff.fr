@@ -100,7 +100,9 @@ const libellesVersions = {
             <div class="inner">
                 <div>
                     <strong>Portail ZNIEFF</strong> · znieff.fr<br />
-                    Développé par <a href="https://lucaslaplanche.fr" target="_blank" rel="noopener">Lucas LAPLANCHE</a>.
+                    Développé par <a href="https://lucaslaplanche.fr" target="_blank" rel="noopener">Lucas LAPLANCHE</a>.<br />
+                    Code : <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">AGPL-3.0</a> · code source public · <Link :href="route('api-publique')">API ouverte</Link>.<br />
+                    Données INPN/MNHN : <a href="https://inpn.mnhn.fr/legal" target="_blank" rel="noopener">conditions INPN</a>.
                 </div>
                 <div>
                     Données ZNIEFF, Natura 2000 et aires protégées : INPN · MNHN (conditions de réutilisation affichées

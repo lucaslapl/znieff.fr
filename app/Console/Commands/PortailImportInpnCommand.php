@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\InpnImportService;
+use App\Services\SpatialService;
 use App\Support\ApiCache;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -13,11 +14,12 @@ use Illuminate\Support\Facades\DB;
  * la production reçoit ensuite le SQL portable généré par
  * portail:export-sql et les GeoJSON précalculés (public/geo).
  *
- * Idempotent : chaque source est rechargée intégralement (les FK
- * cascadent). L'ordre des sources n'importe pas, mais le référentiel
- * communal doit être à jour (portail:refresh-communes).
+ * FIXES 8 : la commande refuse toute exécution hors environnement local et
+ * toute base sans PostgreSQL/PostGIS, AVANT la première écriture. Les
+ * dépendants des parents conservés sont préservés par le service (FIXES 3).
+ * Le référentiel communal doit être à jour (portail:refresh-communes).
  *
- * IMPORTANT : le mode --dept restreint le PéRIMÈTRE DE LA TABLE de façon
+ * IMPORTANT : le mode --dept restreint le PÉRIMÈTRE DE LA TABLE de façon
  * destructive (mode test d'itération : la table zonages ne contient plus
  * que les zones du département). Sans --dept : France entière.
  */
@@ -30,12 +32,29 @@ class PortailImportInpnCommand extends Command
 
     protected $description = 'Importe les référentiels INPN (ZNIEFF, Natura 2000, aires protégées, sensibilité SINP, statuts BDC) et précalcule les croisements';
 
-    public function handle(InpnImportService $inpn): int
+    private bool $spatialIndisponible = false;
+
+    public function handle(InpnImportService $inpn, SpatialService $spatial): int
     {
         // Import one-shot en local : les shapefiles nationaux contiennent des
         // polygones à plusieurs centaines de milliers de sommets (ZNIEFF II
         // marines notamment). Le PHP-FPM public reste à sa limite standard.
         ini_set('memory_limit', '2G');
+
+        // FIXES 8 : aucun import destructeur sur la production MySQL, sur une base
+        // de test ou sur un PostgreSQL sans PostGIS. SpatialService::disponible()
+        // vérifie À LA FOIS le pilote pgsql et l'extension PostGIS.
+        if (! app()->environment('local')) {
+            $this->error('Import refusé : portail:import-inpn est réservé à l’environnement local Docker.');
+
+            return self::FAILURE;
+        }
+        if (! $spatial->disponible()) {
+            $this->error('Import refusé : PostgreSQL avec l’extension PostGIS est requise (aucun mode attributaire destructeur).');
+
+            return self::FAILURE;
+        }
+
         $source = (string) $this->option('source');
         $dept = $this->option('dept') !== null ? (string) $this->option('dept') : null;
         $avecGeojson = ! $this->option('skip-geojson');
@@ -50,14 +69,16 @@ class PortailImportInpnCommand extends Command
 
             return self::FAILURE;
         }
-        if ($dept !== null && (int) DB::table('communes')->count() > 0) {
+        if ($dept !== null) {
             $comptees = (int) DB::table('communes')->where('dept', $dept)->count();
             if ($comptees === 0) {
                 $this->error("Aucune commune du département {$dept} : lancez d'abord `portail:refresh-communes --dept={$dept}`.");
 
                 return self::FAILURE;
             }
-            $this->warn('Mode départemental ('.$dept.') : périmètre de table destructif — la table ne contiendra plus que ce département.');
+            if ((int) DB::table('communes')->count() > 0) {
+                $this->warn('Mode départemental ('.$dept.') : périmètre de table destructif — la table ne contiendra plus que ce département.');
+            }
         }
 
         $tick = fn () => null;
@@ -144,6 +165,12 @@ class PortailImportInpnCommand extends Command
         // le TTL, l'epoch rend l'invalidation immédiate).
         ApiCache::invalidate();
 
+        if ($this->spatialIndisponible) {
+            $this->error('Import incomplet : PostGIS est devenu indisponible pendant le traitement.');
+
+            return self::FAILURE;
+        }
+
         $this->info('Import INPN terminé.');
         $this->line('SQL portable : `php artisan portail:export-sql`.');
 
@@ -160,7 +187,8 @@ class PortailImportInpnCommand extends Command
             $this->line(sprintf('  %s : %s', $cle, number_format((float) ($retour[$cle] ?? 0))));
         }
         if (array_key_exists('spatial', $retour) && $retour['spatial'] === false) {
-            $this->warn('  PostGIS indisponible : attributs seuls (SQLite ?) — relancer dans le conteneur Docker.');
+            $this->spatialIndisponible = true;
+            $this->error("  PostGIS indisponible pendant l'import {$source} : résultat attributaire incomplet.");
         }
         if (($retour['geojson'] ?? 0) > 0) {
             $this->line(sprintf('  geojson : %s fichiers', number_format((float) $retour['geojson'])));

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Services\SqlPortableService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -116,6 +117,47 @@ class SqlPortableExportTest extends TestCase
         app(SqlPortableService::class)->dump(storage_path('framework/testing/bad.sql'), 'oracle');
     }
 
+    /** FIXES 7 : quelques communes seules ne doivent pas remplacer un bon dump. */
+    public function test_refuse_un_export_sans_famille_metier_et_preserve_l_ancien_dump(): void
+    {
+        DB::table('communes')->insert([
+            'insee' => '27375', 'slug' => 'louviers', 'nom' => 'Louviers', 'dept' => '27',
+        ]);
+        $out = storage_path('framework/testing/export-partiel-refuse.sql');
+        file_put_contents($out, 'BON_DUMP');
+
+        try {
+            app(SqlPortableService::class)->dump($out, 'mysql');
+            $this->fail('Un export sans famille métier aurait dû être refusé.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('au moins une famille métier', $e->getMessage());
+        } finally {
+            $this->assertSame('BON_DUMP', file_get_contents($out));
+            $this->assertEmpty(glob(dirname($out).'/.portail-export-*') ?: []);
+            @unlink($out);
+        }
+    }
+
+    /** FIXES 7 : la commande ne retourne plus SUCCESS sur une base vide. */
+    public function test_commande_refuse_une_base_vide_sans_publier(): void
+    {
+        $out = storage_path('framework/testing/export-base-vide.sql');
+        file_put_contents($out, 'BON_DUMP');
+
+        try {
+            $code = Artisan::call('portail:export-sql', ['--out' => $out, '--driver' => 'mysql']);
+            $output = Artisan::output();
+
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString('Export SQL refusé', $output);
+            $this->assertStringNotContainsString('Fichier généré', $output);
+            $this->assertSame('BON_DUMP', file_get_contents($out));
+            $this->assertEmpty(glob(dirname($out).'/.portail-export-*') ?: []);
+        } finally {
+            @unlink($out);
+        }
+    }
+
     /**
      * M12 : MySQL interprète les backslashes dans les littéraux ('\n',
      * '\t', \'…) par défaut — ils doivent être doublés dans le dump
@@ -129,6 +171,10 @@ class SqlPortableExportTest extends TestCase
         DB::table('communes')->insert([
             ['insee' => '27375', 'slug' => 'louviers', 'nom' => 'Chemin C:\temp\fichier', 'dept' => '27'],
             ['insee' => '27003', 'slug' => 'acquigny', 'nom' => 'Fin\\', 'dept' => '27'],
+        ]);
+        // FIXES 7 : un export partiel reste possible avec au moins une famille métier.
+        DB::table('zonages')->insert([
+            'id' => '230009093', 'famille' => 'z2', 'nom' => 'Zone test', 'territoire' => 'metrop',
         ]);
 
         $out = storage_path('framework/testing/backslash-test.sql');

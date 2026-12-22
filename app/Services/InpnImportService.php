@@ -6,6 +6,7 @@ use App\Models\ReferentielImport;
 use App\Support\ShapefileReader;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use PDO;
 use RuntimeException;
 
@@ -16,8 +17,10 @@ use RuntimeException;
  * (portail:export-sql) et les GeoJSON précalculés — aucune géométrie ne
  * quitte la machine locale, aucun calcul ne se fait à la volée côté site.
  *
- * Méthodes idempotentes (les FK cascadent), journalisées dans
- * referentiel_imports (versions affichées en pied de page).
+ * Méthodes idempotentes, journalisées dans referentiel_imports (versions
+ * affichées en pied de page). FIXES 3 : les dépendants des parents conservés
+ * (PDF, DOCOB, croisements AP) sont restaurés transactionnellement après un
+ * rechargement mono-source.
  *
  * Enchaînement attendu :
  *   1. portail:refresh-communes   (référentiel communal d'abord : les pivots pointent dessus)
@@ -50,6 +53,56 @@ class InpnImportService
 
     /** Taille des lots d'insertion (REF_ESPECE.csv fait ~2,1 M de lignes). */
     private const BATCH = 500;
+
+    /**
+     * FIXES 3 : dépendants à restaurer après suppression/recréation d'un parent.
+     * « cles » forme la clé primaire du pivot (anti-doublon) ; « parents »
+     * liste toutes les FK qui doivent encore pointer vers une ligne existante.
+     *
+     * @var array<string, array{cles: array<int, string>, parents: array<int, array{colonne: string, table: string, cle: string}>}>
+     */
+    private const DEPENDANTS_PRESERVES = [
+        'znieff_pdfs' => [
+            'cles' => ['zonage_id'],
+            'parents' => [
+                ['colonne' => 'zonage_id', 'table' => 'zonages', 'cle' => 'id'],
+            ],
+        ],
+        'natura_docob' => [
+            'cles' => ['site_code'],
+            'parents' => [
+                ['colonne' => 'site_code', 'table' => 'natura_sites', 'cle' => 'code'],
+            ],
+        ],
+        'ap_communes' => [
+            'cles' => ['ap_id', 'insee'],
+            'parents' => [
+                ['colonne' => 'ap_id', 'table' => 'aires_protegees', 'cle' => 'id'],
+                ['colonne' => 'insee', 'table' => 'communes', 'cle' => 'insee'],
+            ],
+        ],
+        'ap_zonages' => [
+            'cles' => ['ap_id', 'zonage_id'],
+            'parents' => [
+                ['colonne' => 'ap_id', 'table' => 'aires_protegees', 'cle' => 'id'],
+                ['colonne' => 'zonage_id', 'table' => 'zonages', 'cle' => 'id'],
+            ],
+        ],
+        'ap_natura' => [
+            'cles' => ['ap_id', 'site_code'],
+            'parents' => [
+                ['colonne' => 'ap_id', 'table' => 'aires_protegees', 'cle' => 'id'],
+                ['colonne' => 'site_code', 'table' => 'natura_sites', 'cle' => 'code'],
+            ],
+        ],
+    ];
+
+    /** @var array<string, array<int, string>> */
+    private const DEPENDANTS_PAR_PARENT = [
+        'zonages' => ['znieff_pdfs', 'ap_zonages'],
+        'natura_sites' => ['natura_docob', 'ap_natura'],
+        'aires_protegees' => ['ap_communes', 'ap_zonages', 'ap_natura'],
+    ];
 
     public function __construct(
         private readonly CsvReaderService $csv,
@@ -95,6 +148,7 @@ class InpnImportService
         $this->spatial->finaliserStaging('portail_tmp_znieff', $tick);
 
         $ids = $this->perimetre('portail_tmp_znieff', $dept, array_keys($attrs));
+        $this->exigerPerimetreNonVide($ids, 'ZNIEFF');
         $this->ecrireZonages($attrs, $ids, $origines);
         $nbEsp = $this->importZnieffEspeces($dir, $ids, $tick);
         // Rattachement ZNIEFF ↔ communes depuis REF_COM.csv (référentiel
@@ -690,6 +744,7 @@ class InpnImportService
         $this->spatial->finaliserStaging('portail_tmp_natura', $tick);
 
         $ids = $this->perimetre('portail_tmp_natura', $dept, array_keys($infos));
+        $this->exigerPerimetreNonVide($ids, 'Natura 2000');
         $this->ecrireNaturaSites($infos, $ids);
         $nbEsp = $this->importNaturaEspeces($base, $ids, $tick);
         $nbHab = $this->importNaturaHabitats($base, $ids, $tick);
@@ -1097,6 +1152,7 @@ class InpnImportService
                 $this->lireGpkgApa($gpkg, $seen, $ignores, $chunk, $jeter);
             }
             $ids = array_map('strval', array_keys($seen));
+            $this->exigerPerimetreNonVide($ids, 'aires protégées');
             $this->ecrireAires($seen, $ids);
             $this->registrer('aires', count($ids));
 
@@ -1121,6 +1177,7 @@ class InpnImportService
         $this->spatial->finaliserStaging('portail_tmp_apa', $tick);
 
         $ids = $this->perimetre('portail_tmp_apa', $dept, array_map('strval', array_keys($seen)));
+        $this->exigerPerimetreNonVide($ids, 'aires protégées');
         $this->ecrireAires($seen, $ids);
         $croisement = $this->spatial->croiser('ap_communes', 'ap_id', 'portail_tmp_apa');
         // Croisement AP × zonages (fiche AP : zonages recoupant l'aire et
@@ -1785,6 +1842,7 @@ class InpnImportService
         if (! $this->spatial->disponible()) {
             Log::warning('Import INPG sans PostGIS : attributs du référentiel seuls (ni surfaces ni GeoJSON).');
             $ids = $this->perimetreInpgAttributs($dir, $dept, $idsConnus);
+            $this->exigerPerimetreNonVide($ids, 'INPG');
             $this->ecrireInpgSites($attrs, $ids, []);
             $this->ecrireInpgPivots($dir, $ids, $tick);
             $this->ecrireInpgCommunesCsv($dir, $ids); // pivot depuis le CSV (sans surfaces calculées)
@@ -1804,6 +1862,7 @@ class InpnImportService
         $idsSpatial = $this->perimetre('portail_tmp_inpg', $dept, $idsPublics);
         $idsCsv = $this->perimetreInpgAttributs($dir, $dept, $idsConnus);
         $ids = array_values(array_unique(array_merge($idsSpatial, $idsCsv)));
+        $this->exigerPerimetreNonVide($ids, 'INPG');
 
         $this->ecrireInpgSites($attrs, $ids, $territoires);
         $this->ecrireInpgPivots($dir, $ids, $tick);
@@ -2364,51 +2423,124 @@ class InpnImportService
     // ==================================================================
 
     /**
+     * FIXES 3 : copie les dépendants dans des tables temporaires AVANT le
+     * DELETE du parent et ses cascades, dans la transaction de remplacement.
+     * PostgreSQL et SQLite sont supportés ; les autres pilotes sont refusés
+     * avant écriture car leur DDL ne garantirait pas le rollback. Les noms de
+     * tables/colonnes proviennent des constantes, jamais d'une entrée utilisateur.
+     *
+     * @return array<string, string> table dépendante => table temporaire
+     */
+    private function sauvegarderDependants(string $parent): array
+    {
+        $backups = [];
+        $driver = DB::connection()->getDriverName();
+        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
+            throw new RuntimeException("FIXES 3 : pilote {$driver} refusé pour une restauration transactionnelle ; utilisez PostgreSQL.");
+        }
+
+        foreach (self::DEPENDANTS_PAR_PARENT[$parent] ?? [] as $table) {
+            $backup = 'portail_backup_'.$table;
+            DB::statement("DROP TABLE IF EXISTS {$backup}");
+            DB::statement("CREATE TEMP TABLE {$backup} AS SELECT * FROM {$table}");
+            $backups[$table] = $backup;
+        }
+
+        return $backups;
+    }
+
+    /**
+     * Réinsère seulement les lignes dont TOUS les parents existent encore.
+     * En --dept, les dépendants hors périmètre ne sont donc pas restaurés.
+     * Le NOT EXISTS évite les doublons si une ligne a déjà été recréée ; les
+     * croisements ultérieurs peuvent ensuite supprimer/recalculer le pivot.
+     *
+     * @param  array<string, string>  $backups
+     */
+    private function restaurerDependants(array $backups): void
+    {
+        foreach ($backups as $table => $backup) {
+            $definition = self::DEPENDANTS_PRESERVES[$table];
+            $colonnes = Schema::getColumnListing($table);
+            if ($colonnes === []) {
+                throw new RuntimeException("Colonnes introuvables pour restaurer {$table}.");
+            }
+
+            $selection = implode(', ', array_map(
+                fn (string $colonne): string => 'b.'.$colonne,
+                $colonnes,
+            ));
+            $jointures = [];
+            foreach ($definition['parents'] as $index => $parentDefinition) {
+                $alias = 'p'.$index;
+                $jointures[] = "JOIN {$parentDefinition['table']} {$alias}"
+                    ." ON {$alias}.{$parentDefinition['cle']} = b.{$parentDefinition['colonne']}";
+            }
+            $antiDoublon = implode(' AND ', array_map(
+                fn (string $cle): string => "e.{$cle} = b.{$cle}",
+                $definition['cles'],
+            ));
+
+            DB::statement(
+                "INSERT INTO {$table} (".implode(', ', $colonnes).')'
+                ." SELECT {$selection} FROM {$backup} b "
+                .implode(' ', $jointures)
+                ." WHERE NOT EXISTS (SELECT 1 FROM {$table} e WHERE {$antiDoublon})",
+            );
+            DB::statement("DROP TABLE {$backup}");
+        }
+    }
+
+    /**
      * @param  array<string, array{famille: string, nom: string, num_regional: ?string, superficie_ref_ha: ?float, date_crea: ?string, date_modif_geo: ?string, parent: ?string, volet: ?string}>  $attrs
      * @param  array<int, string>  $ids
      * @param  array<string, array{territoire: string, volet: string}>  $origines
      */
     private function ecrireZonages(array $attrs, array $ids, array $origines): void
     {
-        DB::table('zonages')->delete(); // cascade pivots : rechargement intégral
-        $inscrits = array_flip($ids);
-        // Rattachement en 2ᵉ passe : l'insert massif ne garantit pas que la
-        // ZNIEFF II parente précède ses enfants (contrainte FK row par row).
-        // En mode --dept, les parents hors périmètre sont neutralisés (null).
-        $rattachements = [];
-        $chunk = [];
-        foreach ($ids as $id) {
-            $a = $attrs[$id];
-            $parent = $a['parent'];
-            if ($parent !== null && isset($inscrits[$parent])) {
-                $rattachements[$id] = $parent;
+        DB::transaction(function () use ($attrs, $ids, $origines): void {
+            $dependants = $this->sauvegarderDependants('zonages');
+            DB::table('zonages')->delete(); // les tables propres à ZNIEFF sont rechargées ensuite
+            $inscrits = array_flip($ids);
+            // Rattachement en 2ᵉ passe : l'insert massif ne garantit pas que la
+            // ZNIEFF II parente précède ses enfants (contrainte FK row par row).
+            // En mode --dept, les parents hors périmètre sont neutralisés (null).
+            $rattachements = [];
+            $chunk = [];
+            foreach ($ids as $id) {
+                $a = $attrs[$id];
+                $parent = $a['parent'];
+                if ($parent !== null && isset($inscrits[$parent])) {
+                    $rattachements[$id] = $parent;
+                }
+                $chunk[] = [
+                    'id' => $id,
+                    'num_regional' => $a['num_regional'],
+                    'famille' => $a['famille'],
+                    'id_parent' => null,
+                    'nom' => $a['nom'],
+                    'superficie_ha' => null, // mesurée depuis la géométrie juste après
+                    'superficie_ref_ha' => $a['superficie_ref_ha'],
+                    'precision_saisie' => '1/25 000',
+                    'date_crea' => $a['date_crea'],
+                    'date_modif_geo' => $a['date_modif_geo'],
+                    'territoire' => $origines[$id]['territoire'] ?? 'metrop',
+                    'volet' => $origines[$id]['volet'] ?? $a['volet'],
+                    'url_inpn' => rtrim((string) config('portail.urls.znieff'), '/').'/'.$id,
+                ];
+                if (count($chunk) >= 500) {
+                    DB::table('zonages')->insert($chunk);
+                    $chunk = [];
+                }
             }
-            $chunk[] = [
-                'id' => $id,
-                'num_regional' => $a['num_regional'],
-                'famille' => $a['famille'],
-                'id_parent' => null,
-                'nom' => $a['nom'],
-                'superficie_ha' => null, // mesurée depuis la géométrie juste après
-                'superficie_ref_ha' => $a['superficie_ref_ha'],
-                'precision_saisie' => '1/25 000',
-                'date_crea' => $a['date_crea'],
-                'date_modif_geo' => $a['date_modif_geo'],
-                'territoire' => $origines[$id]['territoire'] ?? 'metrop',
-                'volet' => $origines[$id]['volet'] ?? $a['volet'],
-                'url_inpn' => rtrim((string) config('portail.urls.znieff'), '/').'/'.$id,
-            ];
-            if (count($chunk) >= 500) {
+            if ($chunk !== []) {
                 DB::table('zonages')->insert($chunk);
-                $chunk = [];
             }
-        }
-        if ($chunk !== []) {
-            DB::table('zonages')->insert($chunk);
-        }
-        foreach ($rattachements as $id => $parent) {
-            DB::table('zonages')->where('id', $id)->update(['id_parent' => $parent]);
-        }
+            foreach ($rattachements as $id => $parent) {
+                DB::table('zonages')->where('id', $id)->update(['id_parent' => $parent]);
+            }
+            $this->restaurerDependants($dependants);
+        });
     }
 
     /**
@@ -2417,30 +2549,34 @@ class InpnImportService
      */
     private function ecrireNaturaSites(array $infos, array $ids): void
     {
-        DB::table('natura_sites')->delete();
-        $chunk = [];
-        foreach ($ids as $id) {
-            $a = $infos[$id];
-            $chunk[] = [
-                'code' => $id,
-                'type' => $a['type'] ?? 'SIC',
-                'nom' => $a['nom'],
-                'superficie_ha' => null,
-                'superficie_ref_ha' => $a['superficie_ref_ha'],
-                'precision_saisie' => $a['precision_saisie'] ?? '1/25 000',
-                'date_designation' => $a['date_designation'],
-                'date_modif_geo' => $a['date_modif_geo'],
-                'territoire' => 'metrop',
-                'url_inpn' => rtrim((string) config('portail.urls.natura'), '/').'/'.$id,
-            ];
-            if (count($chunk) >= 500) {
-                DB::table('natura_sites')->insert($chunk);
-                $chunk = [];
+        DB::transaction(function () use ($infos, $ids): void {
+            $dependants = $this->sauvegarderDependants('natura_sites');
+            DB::table('natura_sites')->delete();
+            $chunk = [];
+            foreach ($ids as $id) {
+                $a = $infos[$id];
+                $chunk[] = [
+                    'code' => $id,
+                    'type' => $a['type'] ?? 'SIC',
+                    'nom' => $a['nom'],
+                    'superficie_ha' => null,
+                    'superficie_ref_ha' => $a['superficie_ref_ha'],
+                    'precision_saisie' => $a['precision_saisie'] ?? '1/25 000',
+                    'date_designation' => $a['date_designation'],
+                    'date_modif_geo' => $a['date_modif_geo'],
+                    'territoire' => 'metrop',
+                    'url_inpn' => rtrim((string) config('portail.urls.natura'), '/').'/'.$id,
+                ];
+                if (count($chunk) >= 500) {
+                    DB::table('natura_sites')->insert($chunk);
+                    $chunk = [];
+                }
             }
-        }
-        if ($chunk !== []) {
-            DB::table('natura_sites')->insert($chunk);
-        }
+            if ($chunk !== []) {
+                DB::table('natura_sites')->insert($chunk);
+            }
+            $this->restaurerDependants($dependants);
+        });
     }
 
     /**
@@ -2449,23 +2585,35 @@ class InpnImportService
      */
     private function ecrireAires(array $seen, array $ids): void
     {
-        DB::table('aires_protegees')->delete();
-        $chunk = [];
-        foreach ($ids as $id) {
-            $chunk[] = array_merge(['id' => $id], $seen[$id]);
-            if (count($chunk) >= 500) {
-                DB::table('aires_protegees')->insert($chunk);
-                $chunk = [];
+        DB::transaction(function () use ($seen, $ids): void {
+            $dependants = $this->sauvegarderDependants('aires_protegees');
+            DB::table('aires_protegees')->delete();
+            $chunk = [];
+            foreach ($ids as $id) {
+                $chunk[] = array_merge(['id' => $id], $seen[$id]);
+                if (count($chunk) >= 500) {
+                    DB::table('aires_protegees')->insert($chunk);
+                    $chunk = [];
+                }
             }
-        }
-        if ($chunk !== []) {
-            DB::table('aires_protegees')->insert($chunk);
-        }
+            if ($chunk !== []) {
+                DB::table('aires_protegees')->insert($chunk);
+            }
+            $this->restaurerDependants($dependants);
+        });
     }
 
     // ==================================================================
     // Helpers communs
     // ==================================================================
+
+    /** @param array<int, string> $ids */
+    private function exigerPerimetreNonVide(array $ids, string $source): void
+    {
+        if ($ids === []) {
+            throw new RuntimeException("Périmètre {$source} vide : import avorté avant toute suppression.");
+        }
+    }
 
     /**
      * Périmètre à écrire : en mode départemental, les zones intersectant
@@ -3038,6 +3186,7 @@ class InpnImportService
         }
         /** @var array<int, string> $idsZonages */
         $idsZonages = $requete->pluck('id')->map(fn ($v) => (string) $v)->all();
+        $this->exigerPerimetreNonVide($idsZonages, 'PDF ZNIEFF');
 
         // Mode --dept destructif : on ne garde que le périmètre.
         DB::table('znieff_pdfs')->delete();
@@ -3164,6 +3313,7 @@ class InpnImportService
         }
         /** @var array<int, string> $codesSites */
         $codesSites = $requete->pluck('code')->map(fn ($v) => strtoupper((string) $v))->all();
+        $this->exigerPerimetreNonVide($codesSites, 'DOCOB Natura 2000');
 
         // Mode --dept destructif : on ne garde que le périmètre.
         DB::table('natura_docob')->delete();

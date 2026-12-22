@@ -247,4 +247,79 @@ class ImportZnieffAttributsTest extends TestCase
         $this->assertNotNull($taxref);
         $this->assertStringEndsWith('— v18', (string) $taxref->version_source);
     }
+
+    /** FIXES 3 : un mono-import ZNIEFF ne doit plus effacer PDF et ap_zonages. */
+    public function test_preserve_les_dependants_des_zonages_conserves(): void
+    {
+        $service = app(InpnImportService::class);
+        $service->importZnieff(null, null, avecGeojson: false);
+
+        \DB::table('aires_protegees')->insert([
+            'id' => 'FR3800433', 'type_code' => 'APPB', 'type_nom' => 'APPB',
+            'nom' => 'Aire test', 'territoire' => 'metrop',
+        ]);
+        \DB::table('zonages')->insert([
+            'id' => '999999999', 'famille' => 'z2', 'nom' => 'Zone hors référentiel',
+            'territoire' => 'metrop',
+        ]);
+
+        foreach (['230009093', '999999999'] as $zonageId) {
+            \DB::table('znieff_pdfs')->insert([
+                'zonage_id' => $zonageId,
+                'taille_octets' => 123,
+                'dossier_region' => '28_Normandie',
+                'nom_fichier' => $zonageId.'.pdf',
+            ]);
+            \DB::table('ap_zonages')->insert([
+                'ap_id' => 'FR3800433',
+                'zonage_id' => $zonageId,
+                'surface_ha' => 12.5,
+                'part_ap' => 10.0,
+                'part_zonage' => 20.0,
+            ]);
+        }
+
+        $service->importZnieff(null, null, avecGeojson: false);
+
+        $this->assertDatabaseHas('znieff_pdfs', [
+            'zonage_id' => '230009093', 'nom_fichier' => '230009093.pdf', 'taille_octets' => 123,
+        ]);
+        $this->assertDatabaseHas('ap_zonages', [
+            'ap_id' => 'FR3800433', 'zonage_id' => '230009093', 'surface_ha' => 12.5,
+        ]);
+        $this->assertDatabaseMissing('znieff_pdfs', ['zonage_id' => '999999999']);
+        $this->assertDatabaseMissing('ap_zonages', ['zonage_id' => '999999999']);
+    }
+
+    /** FIXES 3 : une erreur pendant le remplacement annule aussi les cascades. */
+    public function test_rollback_restaure_l_ancien_etat_en_cas_d_echec(): void
+    {
+        $service = app(InpnImportService::class);
+        $service->importZnieff(null, null, avecGeojson: false);
+        \DB::table('zonages')->where('id', '230009093')->update(['nom' => 'Version sentinelle']);
+        \DB::table('znieff_pdfs')->insert([
+            'zonage_id' => '230009093',
+            'taille_octets' => 123,
+            'dossier_region' => '28_Normandie',
+            'nom_fichier' => '230009093.pdf',
+        ]);
+        \DB::unprepared(
+            'CREATE TRIGGER echec_import_zonages BEFORE INSERT ON zonages'
+            ." WHEN NEW.id = '230030467' BEGIN SELECT RAISE(ABORT, 'echec injecte'); END",
+        );
+
+        $exception = null;
+        try {
+            $service->importZnieff(null, null, avecGeojson: false);
+        } catch (\Throwable $e) {
+            $exception = $e;
+        } finally {
+            \DB::unprepared('DROP TRIGGER IF EXISTS echec_import_zonages');
+        }
+
+        $this->assertNotNull($exception, 'Le trigger aurait dû faire échouer le second import.');
+        $this->assertSame(3, \DB::table('zonages')->count());
+        $this->assertSame('Version sentinelle', \DB::table('zonages')->where('id', '230009093')->value('nom'));
+        $this->assertDatabaseHas('znieff_pdfs', ['zonage_id' => '230009093', 'taille_octets' => 123]);
+    }
 }

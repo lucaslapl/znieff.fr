@@ -289,8 +289,8 @@ class SpatialService
      *
      * Les tables de staging portail_tmp_znieff / portail_tmp_natura sont
      * TEMPORAIRES (session) : elles n'existent que si l'import ZNIEFF /
-     * Natura a tourné dans la même commande (--source=all). Sinon le
-     * pivot est laissé vide (import --source=aires seul) et on journalise.
+     * Natura a tourné dans la même commande (--source=all). Sinon les lignes
+     * restaurées par InpnImportService (FIXES 3) sont conservées et on journalise.
      *
      * Comme pour croiser() : ne garder que les objets RÉELLEMENT écrits
      * dans les tables attributaires (jointure sur aires_protegees /
@@ -308,8 +308,8 @@ class SpatialService
         $retour = [];
         foreach ($croisements as $pivot => [$tmp, $col, $cible, $cle]) {
             if (! $this->stagingExiste($tmp)) {
-                Log::warning("Croisement {$pivot} ignoré : staging {$tmp} absent (import --source=aires seul ?).", ['pivot' => $pivot]);
-                $retour[$pivot] = 0;
+                Log::warning("Croisement {$pivot} non recalculé : staging {$tmp} absent ; les lignes restaurées sont conservées.", ['pivot' => $pivot]);
+                $retour[$pivot] = (int) DB::table($pivot)->count();
 
                 continue;
             }

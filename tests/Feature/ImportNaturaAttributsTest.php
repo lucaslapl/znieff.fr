@@ -80,4 +80,46 @@ class ImportNaturaAttributsTest extends TestCase
         $this->assertSame((string) config('portail.inpn.versions.natura'), $ligne->version_source);
         $this->assertEquals(2, $ligne->nb_entites);
     }
+
+    /** FIXES 3 : un mono-import Natura préserve DOCOB et ap_natura des sites conservés. */
+    public function test_preserve_les_dependants_des_sites_conserves(): void
+    {
+        $service = app(InpnImportService::class);
+        $service->importNatura(null, null, avecGeojson: false);
+
+        \DB::table('aires_protegees')->insert([
+            'id' => 'FR3800433', 'type_code' => 'APPB', 'type_nom' => 'APPB',
+            'nom' => 'Aire test', 'territoire' => 'metrop',
+        ]);
+        \DB::table('natura_sites')->insert([
+            'code' => 'FR9999999', 'type' => 'SIC', 'nom' => 'Site hors référentiel',
+            'territoire' => 'metrop',
+        ]);
+
+        foreach (['FR2300128', 'FR9999999'] as $siteCode) {
+            \DB::table('natura_docob')->insert([
+                'site_code' => $siteCode,
+                'taille_octets' => 456,
+                'nom_fichier' => $siteCode.'.pdf',
+            ]);
+            \DB::table('ap_natura')->insert([
+                'ap_id' => 'FR3800433',
+                'site_code' => $siteCode,
+                'surface_ha' => 8.25,
+                'part_ap' => 5.0,
+                'part_zonage' => 15.0,
+            ]);
+        }
+
+        $service->importNatura(null, null, avecGeojson: false);
+
+        $this->assertDatabaseHas('natura_docob', [
+            'site_code' => 'FR2300128', 'nom_fichier' => 'FR2300128.pdf', 'taille_octets' => 456,
+        ]);
+        $this->assertDatabaseHas('ap_natura', [
+            'ap_id' => 'FR3800433', 'site_code' => 'FR2300128', 'surface_ha' => 8.25,
+        ]);
+        $this->assertDatabaseMissing('natura_docob', ['site_code' => 'FR9999999']);
+        $this->assertDatabaseMissing('ap_natura', ['site_code' => 'FR9999999']);
+    }
 }

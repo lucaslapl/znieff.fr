@@ -109,6 +109,73 @@ class ImportAiresAttributsTest extends TestCase
         $this->assertSame('Première occurrence', DB::table('aires_protegees')->where('id', 'FR3800433')->value('nom'));
     }
 
+    /** FIXES 3 : un mono-import AP préserve ses trois pivots pour les aires conservées. */
+    public function test_preserve_les_pivots_des_aires_conservees(): void
+    {
+        $this->creerGpkg('sig_test.gpkg', [
+            ['cd' => 'FR3800433', 'nom' => 'Aire conservée', 'type' => 'Arrêté de protection de biotope'],
+            ['cd' => 'FR4300030', 'nom' => 'Autre aire', 'type' => 'Arrêté de protection de biotope'],
+        ]);
+        $service = app(InpnImportService::class);
+        $service->importAires(null, null, avecGeojson: false);
+
+        DB::table('communes')->insert([
+            'insee' => '27375', 'slug' => 'louviers', 'nom' => 'Louviers', 'dept' => '27',
+        ]);
+        DB::table('zonages')->insert([
+            'id' => '230009093', 'famille' => 'z2', 'nom' => 'ZNIEFF test', 'territoire' => 'metrop',
+        ]);
+        DB::table('natura_sites')->insert([
+            'code' => 'FR2300128', 'type' => 'SIC', 'nom' => 'Site test', 'territoire' => 'metrop',
+        ]);
+        DB::table('aires_protegees')->insert([
+            'id' => 'FR9999999', 'type_code' => 'APPB', 'type_nom' => 'APPB',
+            'nom' => 'Aire hors référentiel', 'territoire' => 'metrop',
+        ]);
+
+        foreach (['FR3800433', 'FR9999999'] as $apId) {
+            DB::table('ap_communes')->insert([
+                'ap_id' => $apId, 'insee' => '27375', 'surface_ha' => 1.0,
+                'part_zonage' => 2.0, 'part_commune' => 3.0,
+            ]);
+            DB::table('ap_zonages')->insert([
+                'ap_id' => $apId, 'zonage_id' => '230009093', 'surface_ha' => 4.0,
+                'part_ap' => 5.0, 'part_zonage' => 6.0,
+            ]);
+            DB::table('ap_natura')->insert([
+                'ap_id' => $apId, 'site_code' => 'FR2300128', 'surface_ha' => 7.0,
+                'part_ap' => 8.0, 'part_zonage' => 9.0,
+            ]);
+        }
+
+        $service->importAires(null, null, avecGeojson: false);
+
+        $this->assertDatabaseHas('ap_communes', ['ap_id' => 'FR3800433', 'insee' => '27375', 'surface_ha' => 1.0]);
+        $this->assertDatabaseHas('ap_zonages', ['ap_id' => 'FR3800433', 'zonage_id' => '230009093', 'surface_ha' => 4.0]);
+        $this->assertDatabaseHas('ap_natura', ['ap_id' => 'FR3800433', 'site_code' => 'FR2300128', 'surface_ha' => 7.0]);
+        $this->assertDatabaseMissing('ap_communes', ['ap_id' => 'FR9999999']);
+        $this->assertDatabaseMissing('ap_zonages', ['ap_id' => 'FR9999999']);
+        $this->assertDatabaseMissing('ap_natura', ['ap_id' => 'FR9999999']);
+    }
+
+    public function test_refuse_un_perimetre_vide_sans_effacer_les_aires(): void
+    {
+        DB::table('aires_protegees')->insert([
+            'id' => 'FR3800433', 'type_code' => 'APPB', 'type_nom' => 'APPB',
+            'nom' => 'Aire sentinelle', 'territoire' => 'metrop',
+        ]);
+        $this->creerGpkg('sig_vide.gpkg', []);
+
+        try {
+            app(InpnImportService::class)->importAires(null, null, avecGeojson: false);
+            $this->fail('Un périmètre vide aurait dû avorter avant le DELETE.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Périmètre aires protégées vide', $e->getMessage());
+        }
+
+        $this->assertDatabaseHas('aires_protegees', ['id' => 'FR3800433', 'nom' => 'Aire sentinelle']);
+    }
+
     /**
      * Écrit un GPKG minimal (gpkg_contents + gpkg_geometry_columns +
      * une couche au schéma ENP 2025) avec les lignes données.

@@ -1528,8 +1528,9 @@ class InpnImportService
         }
 
         $extraction = $this->importTaxonsRef($cdRefs, $tick);
-        // Les statuts BDC ne référencent que des cd_ref acceptés : on étend
-        // le périmètre aux acceptés des synonymes cités avant l'extraction.
+        // importTaxonsRef collecte les synonymes et complète les acceptés
+        // manquants. Les statuts BDC ne référencent que des cd_ref acceptés :
+        // on étend leur périmètre après cette collecte.
         foreach ($extraction['synonymes'] as $accepte) {
             $cdRefs[(string) $accepte] = true;
         }
@@ -1643,6 +1644,9 @@ class InpnImportService
      * Extraction TAXREF v18 (fichier complet tabulé, lu en flux) pour les
      * cd_ref du périmètre : nom valide, groupes INPN, habitat (libellé via
      * habitats_note.csv), présence France / outre-mer, URL fiche INPN.
+     * Seules les lignes canoniques (cd_nom === cd_ref) sont insérées ; une
+     * seconde passe conditionnelle complète les acceptés des synonymes absents
+     * du périmètre initial, sans seconde suppression ni double journal.
      *
      * Collecte au passage les SYNONYMES du périmètre : un cd_ref cité par
      * znieff/natura qui n'est pas son propre taxon accepté (TAXREF redirige
@@ -1665,23 +1669,72 @@ class InpnImportService
         $habitats = $this->carteHabitats();
         $om = ['GF', 'MAR', 'GUA', 'SM', 'SB', 'SPM', 'MAY', 'EPA', 'REU', 'SA', 'TA', 'TAAF', 'PF', 'NC', 'WF', 'CLI'];
 
-        DB::table('taxons_ref')->delete(); // rechargement intégral (idempotent)
-        $chunk = [];
+        DB::table('taxons_ref')->delete(); // rechargement intégral (idempotent), une seule fois
         $nb = 0;
-        $vus = []; // TAXREF contient plusieurs lignes par cd_ref (synonymes) : PK = cd_ref, on garde la première
-        $synonymes = []; // cd_ref cité dans le périmètre => cd_ref accepté
+        $vus = []; // cd_ref canoniques réellement insérés
+        $synonymes = []; // cd_ref cité dans le périmètre initial => cd_ref accepté
+        $this->extraireTaxonsRefCanonical($fichier, $cdRefs, true, $habitats, $om, $vus, $synonymes, $nb, $tick);
+
+        // FIXES 6 : un accepté découvert dans un synonyme peut être absent du
+        // périmètre initial. Une seconde passe, uniquement pour ces manquants,
+        // insère sa ligne canonique sans effacer les taxons déjà extraits.
+        /** @var array<array-key, true> $manquants */
+        $manquants = [];
+        foreach ($synonymes as $accepte) {
+            $cle = (string) $accepte;
+            if (! isset($vus[$cle])) {
+                $manquants[$cle] = true;
+            }
+        }
+        if ($manquants !== []) {
+            $this->extraireTaxonsRefCanonical($fichier, $manquants, false, $habitats, $om, $vus, $synonymes, $nb, $tick);
+            $introuvables = array_diff_key($manquants, $vus);
+            if ($introuvables !== []) {
+                Log::warning('TAXREF : taxons acceptés sans ligne canonique, fiches non créées.', [
+                    'cd_ref' => array_map(fn ($cd): int => (int) $cd, array_keys($introuvables)),
+                ]);
+            }
+        }
+
+        $this->registrer('taxref', $nb, $this->versionTaxref($fichier));
+
+        return ['taxons' => $nb, 'synonymes' => $synonymes];
+    }
+
+    /**
+     * Une passe en flux de TAXREF. Seules les lignes CANONIQUES
+     * (cd_nom === cd_ref) alimentent taxons_ref : les attributs et surtout
+     * l'URL d'un synonyme ne doivent jamais être attribués à l'accepté.
+     *
+     * @param  array<array-key, true>  $cdRefs
+     * @param  array<string, string>  $habitats
+     * @param  array<int, string>  $om
+     * @param  array<array-key, true>  $vus
+     * @param  array<int, int>  $synonymes
+     */
+    private function extraireTaxonsRefCanonical(
+        string $fichier,
+        array $cdRefs,
+        bool $collecterSynonymes,
+        array $habitats,
+        array $om,
+        array &$vus,
+        array &$synonymes,
+        int &$nb,
+        ?callable $tick,
+    ): void {
+        $chunk = [];
         foreach ($this->csv->iterate($fichier, "\t") as $rec) {
             $cd = trim((string) ($rec['cd_ref'] ?? ''));
-            // Synonyme ? le cd_nom cité par les tables d'espèces est distinct
-            // de son taxon accepté (ligne du fichier : cd_nom ≠ cd_ref).
             $cdNom = trim((string) ($rec['cd_nom'] ?? ''));
-            if ($cd !== '' && $cdNom !== '' && $cdNom !== $cd
+            if ($collecterSynonymes && $cd !== '' && $cdNom !== '' && $cdNom !== $cd
                 && isset($cdRefs[$cdNom]) && ! isset($synonymes[(int) $cdNom])) {
                 $synonymes[(int) $cdNom] = (int) $cd;
             }
-            if ($cd === '' || ! isset($cdRefs[$cd]) || isset($vus[$cd])) {
+            if ($cd === '' || $cdNom !== $cd || ! isset($cdRefs[$cd]) || isset($vus[$cd])) {
                 continue;
             }
+
             $vus[$cd] = true;
             $hab = trim((string) ($rec['habitat'] ?? ''));
             $presentOm = false;
@@ -1714,10 +1767,6 @@ class InpnImportService
             DB::table('taxons_ref')->insert($chunk);
             $nb += count($chunk);
         }
-
-        $this->registrer('taxref', $nb, $this->versionTaxref($fichier));
-
-        return ['taxons' => $nb, 'synonymes' => $synonymes];
     }
 
     /**
@@ -1930,9 +1979,9 @@ class InpnImportService
         if (is_file($fichierDep)) {
             foreach ($this->csv->iterate($fichierDep) as $rec) {
                 $site = trim((string) ($rec['id_site_inpg'] ?? ''));
-                $dep = $this->spatial->codeCommune($rec['cd_sig_dep'] ?? null);
+                $dep = $this->spatial->codeDepartement($rec['cd_sig_dep'] ?? null);
                 if ($site !== '' && $dep !== null) {
-                    $territoires[$site] ??= $this->territoireDeDept(substr($dep, 0, 2) === '97' ? substr($dep, 0, 3) : substr($dep, 0, 2));
+                    $territoires[$site] ??= $this->territoireDeDept($dep);
                 }
             }
         }
@@ -2148,7 +2197,7 @@ class InpnImportService
                 continue;
             }
             $a = $attrs[$id];
-            $chunk[] = $a + [
+            $chunk[] = array_merge($a, [
                 'territoire' => $territoires[$id] ?? $a['territoire'],
                 'superficie_ha' => null,
                 'bbox_min_lat' => null,
@@ -2157,7 +2206,7 @@ class InpnImportService
                 'bbox_max_lng' => null,
                 'created_at' => now(),
                 'updated_at' => now(),
-            ];
+            ]);
             if (count($chunk) >= self::BATCH) {
                 DB::table('inpg_sites')->insert($chunk);
                 $chunk = [];

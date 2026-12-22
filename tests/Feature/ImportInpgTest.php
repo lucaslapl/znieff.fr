@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ReferentielImport;
 use App\Services\InpnImportService;
+use App\Services\SpatialService;
 use App\Support\Inpg;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +78,61 @@ class ImportInpgTest extends TestCase
         $this->assertDatabaseCount('inpg_communes', 1);
         $p = DB::table('inpg_communes')->where('site_id', '5352')->first();
         $this->assertSame('27375', $p->insee);
+    }
+
+    public function test_code_departement_distingue_departement_et_commune(): void
+    {
+        $spatial = app(SpatialService::class);
+
+        $this->assertSame('27', $spatial->codeDepartement('INSEED27'));
+        $this->assertSame('973', $spatial->codeDepartement('INSEED973'));
+        $this->assertSame('2A', $spatial->codeDepartement('2a'));
+        $this->assertNull($spatial->codeDepartement('INSEEC27375'));
+        $this->assertNull($spatial->codeDepartement('UNKNOWN'));
+    }
+
+    public function test_importe_un_site_guyanais_depuis_inseed973(): void
+    {
+        $dir = storage_path('framework/testing/inpg-guyane-'.uniqid());
+        mkdir($dir, 0777, true);
+        file_put_contents($dir.'/inpg_data_site_departement.csv.csv',
+            "\"id_site_inpg\";\"cd_sig_dep\"\n\"GUY0007\";\"INSEED973\"\n");
+        file_put_contents($dir.'/inpg_data_site.csv.csv',
+            "\"id_site_inpg\";\"identifiant_metier\";\"lb_site\";\"id_niv_diffusion\"\n"
+            ."\"GUY0007\";\"GUY0001\";\"Site guyanais\";\"2\"\n");
+        config(['portail.inpn.inpg_dossier' => $dir]);
+
+        try {
+            $retour = app(InpnImportService::class)->importInpg(null, null, avecGeojson: false);
+
+            $this->assertSame(1, $retour['sites']);
+            $this->assertDatabaseHas('inpg_sites', [
+                'id' => 'GUY0007', 'identifiant_metier' => 'GUY0001', 'territoire' => 'guf',
+            ]);
+        } finally {
+            foreach (glob($dir.'/*') ?: [] as $fichier) {
+                unlink($fichier);
+            }
+            rmdir($dir);
+        }
+    }
+
+    public function test_le_territoire_du_staging_prime_sur_les_attributs(): void
+    {
+        $service = app(InpnImportService::class);
+        $methode = new \ReflectionMethod($service, 'ecrireInpgSites');
+        $methode->setAccessible(true);
+        $methode->invoke($service, [
+            'GUY0007' => [
+                'id' => 'GUY0007',
+                'identifiant_metier' => 'GUY0001',
+                'nom' => 'Site guyanais',
+                'niv_diffusion' => 2,
+                'territoire' => 'metrop',
+            ],
+        ], ['GUY0007'], ['GUY0007' => 'guf']);
+
+        $this->assertDatabaseHas('inpg_sites', ['id' => 'GUY0007', 'territoire' => 'guf']);
     }
 
     public function test_filtre_diffusion_cote_requete(): void

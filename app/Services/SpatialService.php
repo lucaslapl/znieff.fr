@@ -447,6 +447,24 @@ class SpatialService
     }
 
     /**
+     * Normalise un code département INPG : INSEED973 ou 973 → 973.
+     * À ne pas confondre avec codeCommune() : INSEED porte un département,
+     * pas une commune (2 chiffres, 2A/2B ou 971–976 sur 3 caractères).
+     */
+    public function codeDepartement(?string $raw): ?string
+    {
+        $code = strtoupper(trim((string) $raw));
+        if (str_starts_with($code, 'INSEED')) {
+            $code = substr($code, 6);
+        }
+        if (! preg_match('/^([0-9]{2}|2A|2B|97[1-6])$/', $code)) {
+            return null;
+        }
+
+        return $code;
+    }
+
+    /**
      * Département du code INSEE (2A/2B et 971–976 sur 3 caractères).
      */
     public function deptDuCode(string $insee): string

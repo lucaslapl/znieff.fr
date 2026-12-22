@@ -111,7 +111,7 @@ const sources = computed(() => Object.entries(versions.value).map(([cle, v]) => 
                 </li>
                 <li>
                     Aucune géométrie en production : les intersections commune ↔ zonages sont précalculées
-                    à l'import en local (Lambert-93). L'écart entre surfaces croisées et superficies
+                    à l'import en local (CRS local adapté). L'écart entre surfaces croisées et superficies
                     officielles, constaté à −0,3 % / −0,7 % sur le secteur test, est affiché « ≈ ± 1 % ».
                 </li>
             </ul>
@@ -140,8 +140,8 @@ const sources = computed(() => Object.entries(versions.value).map(([cle, v]) => 
         <div class="plate">
             <ul style="margin-left:1.2rem">
                 <li>
-                    Import des sources INPN en local (shapefiles / GeoPackage → PostGIS, croisements en
-                    Lambert-93), puis export en SQL portable et en GeoJSON statiques : la production
+                    Import des sources INPN en local (shapefiles / GeoPackage → PostGIS, croisements dans
+                    le CRS local adapté), puis export en SQL portable et en GeoJSON statiques : la production
                     (MySQL mutualisé, sans extension spatiale) ne contient que des attributs et des
                     périmètres précalculés servis depuis <code>public/geo</code>.
                 </li>

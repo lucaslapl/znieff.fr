@@ -41,6 +41,8 @@ class ShapefileReader
     /** @var resource */
     private $shp;
 
+    private string $shpPath;
+
     private int $shapeType = self::TYPE_NULL;
 
     /** @var array{minx: float, miny: float, maxx: float, maxy: float} */
@@ -62,6 +64,7 @@ class ShapefileReader
 
     public function __construct(string $shpPath)
     {
+        $this->shpPath = $shpPath;
         if (! is_file($shpPath)) {
             throw new RuntimeException("Fichier .shp introuvable : {$shpPath}");
         }
@@ -121,6 +124,60 @@ class ShapefileReader
     public function bbox(): array
     {
         return $this->bbox;
+    }
+
+    /** WKT du fichier .prj voisin, null s'il est absent ou illisible. */
+    public function projectionWkt(): ?string
+    {
+        $path = substr($this->shpPath, 0, -3).'prj';
+        if (! is_file($path)) {
+            return null;
+        }
+        $wkt = file_get_contents($path);
+
+        return $wkt === false ? null : trim($wkt);
+    }
+
+    /**
+     * SRID reconnu dans le .prj (autorité EPSG racine, Lambert-93 ou UTM
+     * nommé). Null si le SRS est absent ou inconnu : l'appelant doit alors
+     * refuser un fichier projeté plutôt que le prendre pour du Lambert-93.
+     */
+    public function srsProjection(): ?int
+    {
+        $wkt = $this->projectionWkt();
+        if ($wkt === null || $wkt === '') {
+            return null;
+        }
+        if (preg_match('/AUTHORITY\["EPSG","([0-9]+)"\]\s*\]\s*$/i', $wkt, $m)) {
+            return (int) $m[1];
+        }
+        if (preg_match('/^PROJCS\["([^"]+)"/i', $wkt, $m)) {
+            $nom = $m[1];
+            if (stripos($nom, 'Lambert_93') !== false) {
+                return 2154;
+            }
+            if (preg_match('/UTM_(?:Zone_)?([0-9]{1,2})([NS])/i', $nom, $utm)) {
+                $zone = (int) $utm[1];
+                $nord = strtoupper($utm[2]) === 'N';
+                if ($nord && $zone === 22 && stripos($wkt, 'RGFG95') !== false) {
+                    return 2972;
+                }
+                if (! $nord && $zone === 40 && (stripos($wkt, 'RGR_1992') !== false || stripos($wkt, 'RGR92') !== false)) {
+                    return 2975;
+                }
+                if (stripos($wkt, 'WGS_1984') !== false || stripos($wkt, 'WGS84') !== false) {
+                    return ($nord ? 32600 : 32700) + $zone;
+                }
+            }
+
+            return null;
+        }
+        if (preg_match('/^GEOGCS\[/i', $wkt) && (stripos($wkt, 'WGS_1984') !== false || stripos($wkt, 'WGS84') !== false)) {
+            return 4326;
+        }
+
+        return null;
     }
 
     /**

@@ -12,8 +12,8 @@ use RuntimeException;
 
 /**
  * Import des référentiels INPN (data/inpn-data, jamais dans git) vers les
- * tables du portail. LOCAL UNIQUEMENT (Docker + PostGIS, croisements en
- * Lambert-93 EPSG:2154) : la production reçoit le SQL portable
+ * tables du portail. LOCAL UNIQUEMENT (Docker + PostGIS, croisements dans
+ * le CRS local adapté ou geography) : la production reçoit le SQL portable
  * (portail:export-sql) et les GeoJSON précalculés — aucune géométrie ne
  * quitte la machine locale, aucun calcul ne se fait à la volée côté site.
  *
@@ -26,10 +26,10 @@ use RuntimeException;
  *   1. portail:refresh-communes   (référentiel communal d'abord : les pivots pointent dessus)
  *   2. portail:import-inpn
  *
- * Superficies ZNIEFF : celle affichée est l'aire géométrique mesurée en
- * 2154 (cohérente avec les parts de recouvrement) ; la superficie
- * officielle INPN (SU_ZN) est conservée en référence — écart constaté
- * −0,3 à −0,7 %, affiché « ≈ ± 1 % » sur le site.
+ * Superficies ZNIEFF : celle affichée est l'aire géométrique mesurée dans
+ * le CRS local adapté (2154 en métropole), cohérente avec les parts de
+ * recouvrement ; la superficie officielle INPN (SU_ZN) est conservée en
+ * référence — écart affiché « ≈ ± 1 % » sur le site.
  */
 class InpnImportService
 {
@@ -692,6 +692,7 @@ class InpnImportService
                         ? round(((float) $enregistrement['attrs']['SUPERFICIE']) / 10000.0, 4)
                         : null,
                     'srs' => $srs,
+                    'territoire' => $territoire,
                     'wkt' => $enregistrement['wkt'],
                 ];
                 $origines[$id] = ['territoire' => $territoire, 'volet' => $volet];
@@ -1098,6 +1099,7 @@ class InpnImportService
                     'nom' => $infos[$code]['nom'] ?? null,
                     'superficie_ref' => $infos[$code]['superficie_ref_ha'] ?? null,
                     'srs' => $srs,
+                    'territoire' => 'metrop',
                     'wkt' => $enregistrement['wkt'],
                 ];
                 $nb++;
@@ -1138,7 +1140,7 @@ class InpnImportService
         //    hexadécimal — explose la limite mémoire avant toute insertion).
         $seen = [];
         $ignores = 0;
-        /** @var array<int, array{id: string, famille: string, nom: ?string, superficie_ref: ?float, srs: int, wkb_hex: string}> $chunk */
+        /** @var array<int, array{id: string, famille: string, nom: ?string, superficie_ref: ?float, srs: int, territoire?: ?string, wkb_hex: string}> $chunk */
         $chunk = [];
         $nbGeom = 0;
 
@@ -1223,7 +1225,7 @@ class InpnImportService
      * d'accumulation nationale en mémoire).
      *
      * @param  array<string, array<string, mixed>>  $seen
-     * @param  array<int, array{id: string, famille: string, nom: ?string, superficie_ref: ?float, srs: int, wkb_hex: string}>  $chunk
+     * @param  array<int, array{id: string, famille: string, nom: ?string, superficie_ref: ?float, srs: int, territoire?: ?string, wkb_hex: string}>  $chunk
      */
     private function lireGpkgApa(string $gpkg, array &$seen, int &$ignores, array &$chunk, callable $deverser): void
     {
@@ -1281,6 +1283,7 @@ class InpnImportService
                         'nom' => $nom,
                         'superficie_ref' => $seen[$id]['superficie_ref_ha'],
                         'srs' => (int) $layer['srs_id'],
+                        'territoire' => $territoire,
                         'wkb_hex' => bin2hex($wkb),
                     ];
                     if (count($chunk) >= 50) {
@@ -2158,6 +2161,7 @@ class InpnImportService
                     'nom' => null,
                     'superficie_ref' => null,
                     'srs' => $srs,
+                    'territoire' => $territoire,
                     'wkt' => $rec['wkt'],
                 ];
                 if (count($lot) >= 50) { // lots de 50, comme le GPKG AP (jamais tout en mémoire)
@@ -2686,7 +2690,7 @@ class InpnImportService
         } else {
             $ids = collect(DB::select(
                 "SELECT DISTINCT z.id AS id FROM {$staging} z"
-                .' JOIN portail_tmp_communes c ON ST_Intersects(z.geom, c.geom2154)'
+                .' JOIN portail_tmp_communes c ON ST_Intersects(z.geom4326::geography, c.geom4326::geography)'
             ))->map(fn ($row): string => (string) $row->id)->all();
         }
 
@@ -2711,12 +2715,20 @@ class InpnImportService
         return $depts;
     }
 
-    /** SRS du shapefile : bbox en degrés (≤ 360) → WGS84, sinon Lambert-93. */
+    /** SRS explicite du .prj ; à défaut, seule une bbox en degrés est acceptée. */
     private function srsDetecte(ShapefileReader $reader): int
     {
+        $srs = $reader->srsProjection();
+        if ($srs !== null) {
+            return $srs;
+        }
         $bbox = $reader->bbox();
+        if (abs($bbox['minx']) <= 360 && abs($bbox['maxx']) <= 360
+            && abs($bbox['miny']) <= 360 && abs($bbox['maxy']) <= 360) {
+            return 4326;
+        }
 
-        return (abs($bbox['minx']) <= 360 && abs($bbox['maxx']) <= 360) ? 4326 : 2154;
+        throw new RuntimeException('SRS projeté non reconnu : fichier .prj explicite requis (aucun fallback Lambert-93).');
     }
 
     /**

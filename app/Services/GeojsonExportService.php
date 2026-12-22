@@ -170,8 +170,8 @@ class GeojsonExportService
         $lignes = DB::select(
             'SELECT '.$this->colonneIdentifiant($famille).' AS id, '.$this->colonneNom($famille).' AS nom, ROUND(z.superficie_calc_ha::numeric, 2) AS superficie_ha,'
             ." CASE WHEN z.superficie_calc_ha < {$seuilPoint}"
-            ."   THEN ST_AsGeoJSON(ST_Transform(ST_PointOnSurface(z.geom), 4326), {$decimales})"
-            ."   ELSE ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom, {$tolerance}), 4326), {$decimales})"
+            ."   THEN ST_AsGeoJSON(ST_Transform(ST_PointOnSurface(COALESCE(z.geom2154, z.geom)), 4326), {$decimales})"
+            ."   ELSE ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(COALESCE(z.geom2154, z.geom), {$tolerance}), 4326), {$decimales})"
             .' END AS geometry'
             .' FROM '.$this->fromAvecCle($famille, $staging)
             .' WHERE z.famille = ?'
@@ -216,7 +216,7 @@ class GeojsonExportService
 
         $lignes = DB::select(
             'SELECT z.insee, z.nom, co.slug, ROUND(z.superf_calc_ha::numeric, 2) AS superficie_ha,'
-            ." ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom2154, {$tolerance}), 4326), {$decimales}) AS geometry"
+            ." ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom_local, {$tolerance}), 4326), {$decimales}) AS geometry"
             .' FROM portail_tmp_communes z'
             .' JOIN communes co ON co.insee = z.insee'
             .' WHERE z.dept = ?'
@@ -254,8 +254,8 @@ class GeojsonExportService
 
         $lignes = DB::select(
             'SELECT z.insee, z.nom, co.slug, ROUND(z.superf_calc_ha::numeric, 2) AS superficie_ha,'
-            ." ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom2154, {$tolerance}), 4326), {$decimales}) AS geometry,"
-            ." ST_AsGeoJSON(ST_Transform(z.center, 4326), {$decimales}) AS center"
+            ." ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom_local, {$tolerance}), 4326), {$decimales}) AS geometry,"
+            ." ST_AsGeoJSON(z.center4326, {$decimales}) AS center"
             .' FROM portail_tmp_communes z'
             .' JOIN communes co ON co.insee = z.insee'
             .' WHERE z.dept = ? ORDER BY z.insee',
@@ -302,7 +302,7 @@ class GeojsonExportService
 
         $ligne = DB::selectOne(
             'SELECT '.$this->colonneIdentifiant($famille).' AS id, '.$this->colonneNom($famille).' AS nom, ROUND(z.superficie_calc_ha::numeric, 2) AS superficie_ha,'
-            .' ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom,'
+            .' ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(COALESCE(z.geom2154, z.geom),'
             ."   CASE WHEN z.superficie_calc_ha < {$seuilPoint} THEN {$tolerancePetite} ELSE {$tolerance} END"
             ."), 4326), {$decimales}) AS geometry"
             .' FROM '.$this->fromAvecCle($famille, $staging)
@@ -387,13 +387,32 @@ class GeojsonExportService
 
     /**
      * Purge les contours communaux communes/{insee}.geojson des communes
-     * absentes de la base (M13).
+     * absentes de la base (M13). Si des codes sont fournis (refresh --dept),
+     * seuls ces fichiers explicitement réconciliés sont supprimés.
      *
+     * @param  array<int, string>|null  $codesSupprimes
      * @return int nombre de fichiers supprimés
      */
-    public function purgerContoursCommunes(): int
+    public function purgerContoursCommunes(?array $codesSupprimes = null): int
     {
-        return $this->purgerDossier('communes', array_map('strval', DB::table('communes')->pluck('insee')->all()));
+        if ($codesSupprimes === null) {
+            return $this->purgerDossier('communes', array_map('strval', DB::table('communes')->pluck('insee')->all()));
+        }
+
+        $nb = 0;
+        $dir = $this->dir().'/communes';
+        foreach (array_unique($codesSupprimes) as $code) {
+            $fichier = $dir.'/'.$code.'.geojson';
+            if (! is_file($fichier)) {
+                continue;
+            }
+            if (! @unlink($fichier)) {
+                throw new \RuntimeException("Purge GeoJSON impossible : {$fichier}");
+            }
+            $nb++;
+        }
+
+        return $nb;
     }
 
     /**

@@ -8,6 +8,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -137,5 +139,150 @@ class RefreshCommunesAttributsTest extends TestCase
         $this->assertSame(-1, $retour['abc']);
         $this->assertSame(4, $retour['communes'], 'le refresh est allé au bout');
         $this->assertSame(1, (int) DB::table('communes')->where('insee', '27375')->value('has_abc'));
+    }
+
+    public function test_national_supprime_un_absent_orphelin_puis_reste_idempotent(): void
+    {
+        $this->semerCommune('27999', '27', ['has_abc' => true]);
+        $service = app(CommunesService::class);
+
+        $retour = $service->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+
+        $this->assertSame(1, $retour['supprimees']);
+        $this->assertSame(4, $retour['total']);
+        $this->assertDatabaseMissing('communes', ['insee' => '27999']);
+        $this->assertDatabaseCount('communes', 4);
+
+        $second = $service->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+        $this->assertSame(0, $second['supprimees']);
+        $this->assertDatabaseCount('communes', 4);
+    }
+
+    public function test_departement_ne_supprime_que_son_perimetre_et_preserve_les_services_externes_hors_dept(): void
+    {
+        $this->semerCommune('27999', '27');
+        $this->semerCommune('97101', '971', ['has_abc' => true, 'codes_postaux' => '97100']);
+        $this->semerCommune('97199', '971', ['has_abc' => true, 'codes_postaux' => '97100']);
+        DB::table('commune_communes')->insert([
+            'insee_a' => '97101', 'insee_b' => '97199', 'distance_m' => 1000,
+        ]);
+        config(['portail.abc_api.enabled' => true]);
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), 'observatoire-abc.fr')) {
+                return Http::response(['features' => [
+                    ['properties' => ['code_commune' => '27375']],
+                ]]);
+            }
+
+            return Http::response([
+                ['code' => '27375', 'codesPostaux' => ['27400']],
+                ['code' => '97199', 'codesPostaux' => ['99999']],
+            ]);
+        });
+
+        $retour = app(CommunesService::class)->refresh('27', null, avecGeojson: false, avecCodesPostaux: true, avecAbc: true);
+
+        $this->assertSame(3, $retour['communes']);
+        $this->assertSame(1, $retour['supprimees']);
+        $this->assertSame(5, $retour['total']);
+        $this->assertDatabaseMissing('communes', ['insee' => '27999']);
+        $this->assertDatabaseHas('communes', ['insee' => '97101', 'has_abc' => true, 'codes_postaux' => '97100']);
+        $this->assertDatabaseHas('communes', ['insee' => '97199', 'has_abc' => true, 'codes_postaux' => '97100']);
+        $this->assertDatabaseHas('communes', ['insee' => '27375', 'has_abc' => true, 'codes_postaux' => '27400']);
+        $this->assertDatabaseHas('commune_communes', ['insee_a' => '97101', 'insee_b' => '97199', 'distance_m' => 1000]);
+    }
+
+    public function test_absent_reference_est_refuse_sans_aucune_cascade_ni_upsert(): void
+    {
+        $this->semerCommune('27375', '27', ['population' => 1]);
+        $this->semerCommune('27999', '27');
+        DB::table('commune_communes')->insert([
+            'insee_a' => '27375', 'insee_b' => '27999', 'distance_m' => 1000,
+        ]);
+
+        $exception = null;
+        try {
+            app(CommunesService::class)->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+        } catch (RuntimeException $e) {
+            $exception = $e;
+        }
+
+        $this->assertInstanceOf(RuntimeException::class, $exception);
+        $this->assertStringContainsString('27999', $exception->getMessage());
+        $this->assertStringContainsString('commune_communes', $exception->getMessage());
+        $this->assertDatabaseHas('communes', ['insee' => '27375', 'population' => 1]);
+        $this->assertDatabaseHas('communes', ['insee' => '27999']);
+        $this->assertDatabaseHas('commune_communes', ['insee_a' => '27375', 'insee_b' => '27999']);
+        $this->assertDatabaseCount('referentiel_imports', 0);
+    }
+
+    #[DataProvider('sourcesInvalides')]
+    public function test_source_vide_ou_tronquee_ne_supprime_rien(string $fixture, ?string $dept): void
+    {
+        config(['portail.inpn.admin_express_dir' => base_path('tests/fixtures/'.$fixture)]);
+        $this->semerCommune('27999', '27');
+
+        $exception = null;
+        try {
+            app(CommunesService::class)->refresh($dept, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+        } catch (RuntimeException $e) {
+            $exception = $e;
+        }
+
+        $this->assertInstanceOf(RuntimeException::class, $exception);
+        $this->assertDatabaseHas('communes', ['insee' => '27999']);
+        $this->assertDatabaseCount('communes', 1);
+        $this->assertDatabaseCount('referentiel_imports', 0);
+    }
+
+    public function test_erreur_apres_suppression_annule_toute_la_transaction(): void
+    {
+        $this->semerCommune('27999', '27');
+        ReferentielImport::creating(function (): void {
+            throw new RuntimeException('Journal indisponible pour le test.');
+        });
+
+        $exception = null;
+        try {
+            app(CommunesService::class)->refresh(null, null, avecGeojson: false, avecCodesPostaux: false, avecAbc: false);
+        } catch (RuntimeException $e) {
+            $exception = $e;
+        } finally {
+            ReferentielImport::flushEventListeners();
+        }
+
+        $this->assertInstanceOf(RuntimeException::class, $exception);
+        $this->assertStringContainsString('Journal indisponible', $exception->getMessage());
+        $this->assertDatabaseHas('communes', ['insee' => '27999']);
+        $this->assertDatabaseCount('communes', 1);
+        $this->assertDatabaseCount('referentiel_imports', 0);
+    }
+
+    /** @return array<string, array{string, string|null}> */
+    public static function sourcesInvalides(): array
+    {
+        return [
+            'national vide' => ['adminexpress-vide', null],
+            'département vide' => ['adminexpress-vide', '27'],
+            'national tronqué' => ['adminexpress-tronque', null],
+            'DROM hors emprise' => ['adminexpress-emprise-invalide', null],
+        ];
+    }
+
+    /** @param array<string, mixed> $attributs */
+    private function semerCommune(string $insee, string $dept, array $attributs = []): void
+    {
+        DB::table('communes')->insert(array_merge([
+            'insee' => $insee,
+            'slug' => 'commune-'.$insee,
+            'nom' => 'Commune '.$insee,
+            'dept' => $dept,
+            'dept_nom' => (string) config('portail.departements.'.$dept, $dept),
+            'reg_code' => '28',
+            'reg_nom' => 'Normandie',
+            'population' => 1,
+            'superficie_ha' => 1,
+            'has_abc' => false,
+        ], $attributs));
     }
 }

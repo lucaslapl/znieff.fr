@@ -19,6 +19,9 @@ const props = defineProps({
     especes: { type: Array, required: true }, // espèces des directives (FSD)
     nbEspeces: { type: Number, required: true },
     paginationEspeces: { type: Object, required: true }, // ?page_especes=
+    autresEspeces: { type: Array, required: true }, // autres espèces du FSD, hors annexes I/II
+    nbAutresEspeces: { type: Number, required: true },
+    paginationAutresEspeces: { type: Object, required: true }, // ?page_autres_especes=
     docob: { type: Object, required: true }, // { present, url } — DOCOB INPN/MNHN (document public, servi si le fichier existe)
 });
 
@@ -103,7 +106,7 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
             <ListePager :pagination="pagination" :only="['communes', 'pagination']" />
             <p class="hint">
                 Surfaces d'intersection précalculées (géométrie INPN × contours communaux IGN,
-                Lambert-93), écart de mesure ≈ ± 1 %.
+                CRS local adapté), écart de mesure ≈ ± 1 %.
             </p>
         </div>
 
@@ -188,6 +191,36 @@ const evalLabel = (l) => ({ A: 'excellente', B: 'bonne', C: 'significative', D: 
             </p>
         </div>
         <p v-else class="lead">Aucune espèce des directives recensée sur ce site.</p>
+
+        <h2 id="autres-especes">Autres espèces FSD</h2>
+        <p class="lead">
+            {{ nbAutresEspeces }} autre{{ nbAutresEspeces > 1 ? 's' : '' }} espèce{{ nbAutresEspeces > 1 ? 's' : '' }}
+            du formulaire standard de données, hors annexes I et II des directives.
+        </p>
+        <div v-if="autresEspeces.length > 0" class="plate">
+            <table>
+                <thead>
+                    <tr><th>Espèce</th><th>Nom vernaculaire</th><th>Groupe taxonomique</th><th>Statuts FSD</th></tr>
+                </thead>
+                <tbody>
+                    <tr v-for="e in autresEspeces" :key="e.code_n2000">
+                        <td>
+                            <em>{{ e.nom_scientifique || '—' }}</em>
+                            <small class="hint">{{ e.code_n2000 }}</small>
+                        </td>
+                        <td>{{ e.nom_vernaculaire || '—' }}</td>
+                        <td>{{ e.taxgroup || '—' }}</td>
+                        <td>{{ presenceLabel(e.presences) || '—' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <ListePager
+                :pagination="paginationAutresEspeces"
+                mot="espèces"
+                :only="['autresEspeces', 'nbAutresEspeces', 'paginationAutresEspeces']"
+            />
+        </div>
+        <p v-else class="lead">Aucune autre espèce FSD recensée sur ce site.</p>
 
         <p class="attribution">
             Données Natura 2000 : INPN · MNHN (nomenclature Natura 2000, directive Habitats et

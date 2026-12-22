@@ -107,6 +107,20 @@ class GeojsonExportTest extends TestCase
         $this->assertFileDoesNotExist($orphelin);
     }
 
+    public function test_purge_des_contours_ciblee_ne_touche_pas_les_autres_departements(): void
+    {
+        $supprime = $this->fichier('communes/27999.geojson');
+        $horsDept = $this->fichier('communes/97199.geojson');
+        $conserve = $this->fichier('communes/27375.geojson');
+        $service = app(GeojsonExportService::class);
+
+        $this->assertSame(1, $service->purgerContoursCommunes(['27999']));
+        $this->assertFileDoesNotExist($supprime);
+        $this->assertFileExists($horsDept);
+        $this->assertFileExists($conserve);
+        $this->assertSame(0, $service->purgerContoursCommunes(['27999']));
+    }
+
     /**
      * M13 : un répertoire GeoJSON impossible à créer (le chemin bute sur
      * un fichier) fait échouer l'export — jamais de succès silencieux.

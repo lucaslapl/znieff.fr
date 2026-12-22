@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\CommunesService;
 use App\Support\ApiCache;
 use Illuminate\Console\Command;
+use RuntimeException;
 
 /**
  * Rafraîchissement du référentiel communal (AdminExpress COG — IGN) :
@@ -39,19 +40,26 @@ class PortailRefreshCommunesCommand extends Command
 
         $this->info('Rafraîchissement des communes…');
 
-        $retour = $communes->refresh(
-            dept: $dept,
-            tick: null,
-            avecGeojson: ! $this->option('skip-geojson'),
-            avecCodesPostaux: ! $this->option('skip-codes-postaux'),
-            avecAbc: ! $this->option('skip-abc'),
-        );
+        try {
+            $retour = $communes->refresh(
+                dept: $dept,
+                tick: null,
+                avecGeojson: ! $this->option('skip-geojson'),
+                avecCodesPostaux: ! $this->option('skip-codes-postaux'),
+                avecAbc: ! $this->option('skip-abc'),
+            );
+        } catch (RuntimeException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
 
         $this->line(sprintf('  communes traitées : %s (ignorées : %s, total base : %s)',
             number_format((float) $retour['communes']),
             number_format((float) $retour['ignores']),
             number_format((float) $retour['total']),
         ));
+        $this->line(sprintf('  communes disparues du COG supprimées : %s', number_format((float) $retour['supprimees'])));
         $this->line(sprintf('  voisines ≤ 15 km : %s paires', number_format((float) $retour['voisines'])));
         $this->line(sprintf('  codes postaux : %s mises à jour', number_format((float) $retour['codes_postaux'])));
         if ((int) $retour['abc'] === -1) {

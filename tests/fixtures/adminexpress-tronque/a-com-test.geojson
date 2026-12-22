@@ -1,0 +1,8 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "codgeo": "27375", "libgeo": "Louviers", "population": 18347, "dept": "27", "reg": "28", "superf": 2710 },
+      "geometry": { "type": "Polygon", "coordinates": [[[1.00, 49.10], [1.20, 49.10], [1.20, 49.25], [1.00, 49.25], [1.00, 49.10]]] }
+    }

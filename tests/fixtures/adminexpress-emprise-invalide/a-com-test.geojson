@@ -1,0 +1,10 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "codgeo": "97353", "libgeo": "Maripasoula", "population": 9579, "dept": "973", "reg": "03", "superf": 1836000 },
+      "geometry": { "type": "Polygon", "coordinates": [[[-3.79, 43.53], [-3.70, 43.53], [-3.70, 43.60], [-3.79, 43.60], [-3.79, 43.53]]] }
+    }
+  ]
+}

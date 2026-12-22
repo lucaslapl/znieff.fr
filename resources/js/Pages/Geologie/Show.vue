@@ -200,7 +200,7 @@ const lienZonage = (lien) => (lien ? (lien.type === 'znieff' ? ziggyRoute('znief
             <ListePager :pagination="pagination" mot="communes" :only="onlyCommunes" />
             <p class="hint">
                 Surfaces d'intersection calculées par le pipeline du portail (géométrie INPG × contours
-                communaux IGN AdminExpress, en Lambert-93).
+                communaux IGN AdminExpress, dans le CRS local adapté).
             </p>
         </div>
 

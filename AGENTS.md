@@ -75,11 +75,22 @@ puis exportées en SQL portable + GeoJSON statiques.
 - `app/Services/InpnImportService.php` — imports ZNIEFF (shapefile + REF_ESPECE.csv),
   Natura 2000 (shapefile + FSD : espèces `species.csv.csv`, habitats `habit1.csv.csv`,
   référentiels `dhff_*`/`code_do_oiseaux`), aires protégées (GeoPackage, cp1252).
-- `app/Services/SpatialService.php` — staging PostGIS, `ST_Transform(…, 2154)`,
-  `ST_MakeValid`, croisements et surfaces : **local uniquement**.
+- `app/Services/SpatialService.php` — staging PostGIS, `ST_MakeValid`, mesures
+  en Lambert-93 en métropole, CRS local uniquement pour un couple
+  territoire/SRID DROM validé et `geography` sinon : **local uniquement**.
+  `geom` conserve le SRS source, `geom4326` sert aux opérations géographiques
+  et `geom2154` reste NULL hors métropole (zones et communes).
 - `app/Services/CommunesService.php` — référentiel communal (AdminExpress COG),
   slugs, codes postaux (UNE requête bulk geo.api.gouv.fr), voisines 15 km,
-  badge ABC (API de l'Observatoire, une seule requête en cache).
+  badge ABC (API de l'Observatoire, une seule requête en cache). Réconciliation
+  COG transactionnelle : les absents orphelins sont supprimés, tout absent
+  référencé dans l'un des cinq pivots bloque le refresh avant écriture.
+- Source communale officielle : `commune.geojson` produit par
+  `python3 scripts/fetch_admin_express_wfs.py --output <chemin>/commune.geojson`
+  (IGN GeoPF WFS `ADMINEXPRESS-COG-CARTO.LATEST:commune`, pagination et retries
+  inclus). Ce fichier est prioritaire sur les anciens `a-comAAAA.geojson`.
+  Les emprises WGS84 par département sont validées avant staging : les anciens
+  fichiers plaçant les DROM autour de lon=-3/lat=43 sont refusés.
 - `app/Services/GeojsonExportService.php` — surcouches GeoJSON précalculées par
   famille et par département (simplifications calibrées : z1 20 m, z2 55 m,
   natura 25 m, AP 5 m, communes 100 m).
@@ -96,9 +107,11 @@ puis exportées en SQL portable + GeoJSON statiques.
   `SET NAMES utf8mb4`, booléens 1/0, `FOREIGN_KEY_CHECKS`, ordre inverse des
   FK pour les `DELETE`, `zonages.id_parent` posée en second passage `UPDATE`).
 - `app/Support/ShapefileReader.php` — lecteur shapefile ESRI natif pur PHP
-  (pas d'extension), WKT MULTIPOLYGON trous/îlots — testé unitairement.
-- `app/Support/GeojsonStream.php` — parcours en flux du GeoJSON AdminExpress
-  (43 Mo), repris de l'ABC.
+  (pas d'extension), WKT MULTIPOLYGON trous/îlots et SRS explicite du `.prj`
+  (Lambert-93, UTM nommé, autorité EPSG) — testé unitairement. Un SRS projeté
+  inconnu est refusé, jamais converti silencieusement en Lambert-93.
+- `app/Support/GeojsonStream.php` — parcours en flux du GeoJSON AdminExpress,
+  repris de l'ABC, avec refus d'une feature invalide ou d'un fichier tronqué.
 - `app/Support/Especes.php` — lecture des tables `znieff_especes` /
   `natura_especes` / `natura_habitats` pour les fiches (paginée serveur) :
   **filtre absolu `confidentielle = false`** posé ici, côté requête.
@@ -271,6 +284,19 @@ docker compose run --rm app php artisan test   # PHPUnit (SQLite mémoire)
 npm run test:js                                 # modules carte (sans navigateur)
 docker compose run --rm app ./vendor/bin/pint --test
 docker compose run --rm app ./vendor/bin/phpstan analyse --no-progress
+```
+
+Tests d'intégration PostGIS isolés (tables TEMP, skippés sans variable
+d'environnement en CI SQLite) :
+
+```bash
+docker compose exec -e PORTAIL_TEST_POSTGIS_HOST=postgis app \
+  php artisan test tests/Feature/SpatialStagingGuardTest.php tests/Feature/SpatialCroisementsTest.php
+# Cas réels locaux supplémentaires (Git Bash : préfixer MSYS_NO_PATHCONV=1) :
+docker compose exec -e PORTAIL_TEST_POSTGIS_HOST=postgis \
+  -e PORTAIL_TEST_ZNIEFF_GUF=/data/inpn-data/ZNIEFF/SIG_ZNIEFF/GUF_ZNIEFF1_G2.shp \
+  -e PORTAIL_TEST_ADMIN_EXPRESS_DIR=/data/inpn-data/admin-express \
+  app php artisan test tests/Feature/SpatialStagingGuardTest.php tests/Feature/SpatialCroisementsTest.php
 ```
 
 ## Déploiement (Plesk / PulseHéberg)

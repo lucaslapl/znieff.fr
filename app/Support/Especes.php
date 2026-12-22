@@ -149,18 +149,31 @@ final class Especes
     }
 
     /**
-     * Espèces des directives (Habitats annexe II / Oiseaux annexe I) d'un
-     * site Natura 2000, paginées, triées par nom scientifique.
+     * Espèces du formulaire standard (FSD) d'un site Natura 2000, paginées,
+     * triées par nom scientifique. Le groupe optionnel distingue les espèces
+     * des directives (Habitats annexe II / Oiseaux annexe I) des autres
+     * espèces FSD ; null conserve la liste complète pour l'API existante.
      * Hors taxons sensibles (SINP v18, appréciée aux départements du site)
      * et confidentiels : mêmes filtres absolus que les listes ZNIEFF, posés
      * côté requête (liste ET compteur) dans naturaVisibles.
      *
+     * @param  string|null  $groupe  « directives », « autres » ou null pour toutes
      * @return array{total: int, page: int, derniere: int, items: array<int, array{code_n2000: string, nom_scientifique: ?string, nom_vernaculaire: ?string, taxgroup: ?string, annexe_ii: bool, annexe_1: bool, prioritaire: bool, presences: ?string}>}
      */
-    public static function especesNaturaPagine(string $siteCode, int $page, int $parPage): array
+    public static function especesNaturaPagine(string $siteCode, int $page, int $parPage, ?string $groupe = null): array
     {
         $query = self::naturaVisibles(self::deptsSiteNatura($siteCode))
             ->where('site_code', $siteCode);
+
+        if ($groupe === 'directives') {
+            $query->where(function (Builder $q): void {
+                $q->where('annexe_ii', true)->orWhere('annexe_1', true);
+            });
+        } elseif ($groupe === 'autres') {
+            $query->where('annexe_ii', false)->where('annexe_1', false);
+        } elseif ($groupe !== null) {
+            throw new \InvalidArgumentException("Groupe d'espèces Natura inconnu : {$groupe}");
+        }
 
         return self::paginer($query, $page, $parPage, [
             'code_n2000', 'nom_scientifique', 'nom_vernaculaire', 'taxgroup',

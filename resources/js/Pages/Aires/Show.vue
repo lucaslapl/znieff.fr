@@ -85,7 +85,7 @@ const props = defineProps({
             <ListePager :pagination="pagination" :only="['communes', 'pagination']" />
             <p class="hint">
                 Surfaces d'intersection précalculées (géométrie INPN × contours communaux IGN,
-                Lambert-93), écart de mesure ≈ ± 1 %.
+                CRS local adapté), écart de mesure ≈ ± 1 %.
             </p>
         </div>
 
@@ -149,7 +149,7 @@ const props = defineProps({
             <ListePager :pagination="paginationNatura" :only="['naturaSites', 'nbNatura', 'paginationNatura']" />
             <p class="hint">
                 Surfaces d'intersection précalculées (géométrie INPN × sites Natura 2000,
-                Lambert-93), écart de mesure ≈ ± 1 %. Les DOCOB sont des documents publics
+                CRS local adapté), écart de mesure ≈ ± 1 %. Les DOCOB sont des documents publics
                 INPN, servis lorsqu'ils sont disponibles localement.
             </p>
         </div>
@@ -175,7 +175,7 @@ const props = defineProps({
             <ListePager :pagination="paginationZonages" :only="['zonages', 'paginationZonages']" />
             <p class="hint">
                 Surfaces d'intersection précalculées (géométrie INPN × zonages ZNIEFF,
-                Lambert-93), écart de mesure ≈ ± 1 %.
+                CRS local adapté), écart de mesure ≈ ± 1 %.
             </p>
         </div>
         <p v-else class="hint">Aucune ZNIEFF ne recoupe cette aire protégée.</p>

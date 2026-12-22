@@ -83,11 +83,15 @@ class NaturaSiteController extends Controller
         $page = max(1, (int) $request->query('page', '1'));
         $communes = Croisements::communesNaturaPagine($site->code, $page, self::PAR_PAGE);
         // Habitats et espèces du FSD, paginés eux aussi (?page_habitats=,
-        // ?page_especes=) : la liste complète n'est jamais envoyée au client.
+        // ?page_especes=, ?page_autres_especes=) : la liste complète n'est
+        // jamais envoyée au client. Les deux groupes d'espèces ont leurs
+        // propres compteur et pagination, sans changer le contrat de l'API.
         $pageHabitats = max(1, (int) $request->query('page_habitats', '1'));
         $pageEspeces = max(1, (int) $request->query('page_especes', '1'));
+        $pageAutresEspeces = max(1, (int) $request->query('page_autres_especes', '1'));
         $habitats = Especes::habitatsNaturaPagine($site->code, $pageHabitats, self::PAR_PAGE);
-        $especes = Especes::especesNaturaPagine($site->code, $pageEspeces, self::PAR_PAGE);
+        $especes = Especes::especesNaturaPagine($site->code, $pageEspeces, self::PAR_PAGE, 'directives');
+        $autresEspeces = Especes::especesNaturaPagine($site->code, $pageAutresEspeces, self::PAR_PAGE, 'autres');
 
         $chapeauArgs = [
             'code' => $site->code,
@@ -146,6 +150,9 @@ class NaturaSiteController extends Controller
             'especes' => $especes['items'],
             'nbEspeces' => $especes['total'],
             'paginationEspeces' => $this->paginationFiche('natura.show', ['code' => $site->code], $especes['page'], self::PAR_PAGE, $especes['total'], 'page_especes'),
+            'autresEspeces' => $autresEspeces['items'],
+            'nbAutresEspeces' => $autresEspeces['total'],
+            'paginationAutresEspeces' => $this->paginationFiche('natura.show', ['code' => $site->code], $autresEspeces['page'], self::PAR_PAGE, $autresEspeces['total'], 'page_autres_especes'),
             'docob' => [
                 'present' => $docobPresent,
                 'url' => route('natura.docob', $site->code),

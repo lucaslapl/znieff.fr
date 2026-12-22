@@ -57,7 +57,7 @@ class NaturaController extends Controller
      *
      * @queryParam page_communes int Page des communes. Example: 1
      * @queryParam page_habitats int Page des habitats d'intérêt communautaire. Example: 1
-     * @queryParam page_especes int Page des espèces de la directive. Example: 1
+     * @queryParam page_especes int Page des espèces du formulaire standard (directives et autres espèces FSD). Example: 1
      */
     public function show(Request $request, string $code): JsonResponse
     {

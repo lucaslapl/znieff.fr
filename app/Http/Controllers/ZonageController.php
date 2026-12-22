@@ -70,8 +70,8 @@ class ZonageController extends Controller
 
     /**
      * Fiche d'une ZNIEFF (type I ou II) par identifiant national INPN.
-     * Superficie affichée = aire géométrique Lambert-93 (cohérente avec
-     * les parts), référence INPN conservée — écart ≈ ± 1 % documenté.
+     * Superficie affichée = aire géométrique dans le CRS local adapté
+     * (cohérente avec les parts), référence INPN conservée — écart ≈ ± 1 %.
      */
     public function show(Request $request, string $id): Response
     {

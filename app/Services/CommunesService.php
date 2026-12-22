@@ -23,6 +23,17 @@ use RuntimeException;
  */
 class CommunesService
 {
+    private const COLONNES_SANS_GEOMETRIE = ['insee', 'slug', 'nom', 'dept', 'dept_nom', 'reg_code', 'reg_nom', 'population', 'superficie_ha'];
+
+    /** @var array<string, array<int, string>> tables et colonnes avec FK vers communes.insee */
+    private const PIVOTS_COMMUNES = [
+        'zonage_communes' => ['insee'],
+        'natura_communes' => ['insee'],
+        'ap_communes' => ['insee'],
+        'inpg_communes' => ['insee'],
+        'commune_communes' => ['insee_a', 'insee_b'],
+    ];
+
     public function __construct(
         private readonly SpatialService $spatial,
         private readonly GeojsonExportService $geojson,
@@ -44,49 +55,99 @@ class CommunesService
             throw new RuntimeException('GeoJSON AdminExpress (communes) introuvable — voir PORTAIL_ADMIN_EXPRESS_DIR.');
         }
 
-        if ($this->spatial->disponible()) {
+        $spatial = $this->spatial->disponible();
+        $departementsAvant = $this->departs($dept);
+        $lignes = [];
+
+        if ($spatial) {
             $temp = $this->spatial->construireCommunesTemp($dept, $tick);
-            $this->upsertDepuisTemp();
-            $voisines = $this->spatial->pairesVoisines($dept);
+            $nbSource = $temp['nb'];
+            $ignores = $temp['ignores'];
+            $codesSources = $temp['codes'];
         } else {
             // Mode dégradé (tests sans PostGIS) : attributs seuls, pas de
             // superficies calculées, centroïdes ni voisines.
             Log::warning('Refresh des communes sans PostGIS : mode attributs seuls.');
-            $temp = $this->upsertSansGeometrie($dept, $tick);
-            $voisines = 0;
+            $temp = $this->lireSansGeometrie($dept, $tick);
+            $nbSource = $temp['nb'];
+            $ignores = $temp['ignores'];
+            $codesSources = $temp['codes'];
+            $lignes = $temp['lignes'];
         }
 
-        $codesPostaux = $avecCodesPostaux ? $this->majCodesPostaux() : 0;
-        $nbAbc = $avecAbc ? $this->majHasAbc() : -1;
+        if ($nbSource === 0) {
+            throw new RuntimeException(
+                'Aucune commune AdminExpress valide dans le périmètre'.($dept !== null ? " {$dept}" : '')
+                .' : refresh avorté avant toute suppression.'
+            );
+        }
+
+        $supprimees = [];
+        $voisines = 0;
+        $codesPostaux = 0;
+        $nbAbc = -1;
+
+        DB::transaction(function () use (
+            $spatial,
+            $dept,
+            $lignes,
+            $codesSources,
+            $avecGeojson,
+            $avecCodesPostaux,
+            $avecAbc,
+            &$supprimees,
+            &$voisines,
+            &$codesPostaux,
+            &$nbAbc
+        ): void {
+            // FIXES 4 : réconcilier AVANT les upserts (slugs libérés) et ne
+            // jamais laisser une cascade FK supprimer des mesures INPN.
+            $supprimees = $this->reconcilierCommunes($codesSources, $dept, $avecGeojson && ! $spatial);
+
+            if ($spatial) {
+                $this->upsertDepuisTemp();
+                $voisines = $this->spatial->pairesVoisines($dept);
+            } else {
+                $this->upsertAttributs($lignes);
+            }
+
+            $codesPostaux = $avecCodesPostaux ? $this->majCodesPostaux($dept) : 0;
+            $nbAbc = $avecAbc ? $this->majHasAbc($dept) : -1;
+            $this->registrer((int) DB::table('communes')->count());
+        });
 
         $nb = (int) DB::table('communes')->count();
-        $this->registrer($nb);
-
         $geojsonFichiers = 0;
-        if ($avecGeojson && $this->spatial->disponible()) {
-            foreach ($this->departs($dept) as $d) {
+        if ($avecGeojson && $spatial) {
+            // Conserver les anciens départements le temps de vider/réécrire
+            // leurs agrégats si leur dernière commune a été réconciliée.
+            $departements = array_values(array_unique([...$departementsAvant, ...$this->departs($dept)]));
+            sort($departements);
+            foreach ($departements as $d) {
                 $geojsonFichiers += $this->geojson->departementCommunes($d);
                 $geojsonFichiers += $this->geojson->contoursCommunes($d);
             }
-            // M13 : purger les contours des communes absentes du référentiel.
-            $this->geojson->purgerContoursCommunes();
+            // M13 national : purge globale. En --dept, seuls les contours
+            // des codes effectivement supprimés sont touchés.
+            $this->geojson->purgerContoursCommunes($dept === null ? null : $supprimees);
             $this->geojson->manifest();
         }
 
         return [
-            'communes' => $temp['nb'],
-            'ignores' => $temp['ignores'],
+            'communes' => $nbSource,
+            'ignores' => $ignores,
             'total' => $nb,
+            'supprimees' => count($supprimees),
             'voisines' => $voisines,
             'codes_postaux' => $codesPostaux,
             'abc' => $nbAbc,
             'geojson' => $geojsonFichiers,
-            'spatial' => $this->spatial->disponible(),
+            'spatial' => $spatial,
         ];
     }
 
     /**
-     * Communes depuis la table temporaire (géométries 2154) : centroides
+     * Communes depuis la table temporaire (géométries locales) : centroïdes
      * WGS84 + superficies calculées reportées dans la table réelle.
      */
     private function upsertDepuisTemp(): void
@@ -138,26 +199,23 @@ class CommunesService
     }
 
     /**
-     * Mode sans PostGIS : lecture directe du GeoJSON (attributs seulement).
+     * Mode sans PostGIS : lecture directe du GeoJSON (attributs seulement),
+     * sans aucune écriture. Les codes de tout le fichier sont conservés pour
+     * ne pas confondre changement de département et commune disparue.
      *
-     * @return array{nb: int, ignores: int}
+     * @return array{nb: int, ignores: int, codes: array<int, string>, lignes: array<int, array<string, mixed>>}
      */
-    private function upsertSansGeometrie(?string $dept, ?callable $tick): array
+    private function lireSansGeometrie(?string $dept, ?callable $tick): array
     {
         $file = $this->spatial->adminExpressFile();
         if ($file === null) {
             throw new RuntimeException('AdminExpress introuvable.');
         }
-        // M5 : même règle que upsertDepuisTemp — « has_abc » en INSERT
-        // seulement, jamais dans les colonnes d'update (badge préservé).
-        $colonnes = ['insee', 'slug', 'nom', 'dept', 'dept_nom', 'reg_code', 'reg_nom', 'population', 'superficie_ha'];
 
         $nb = 0;
         $ignores = 0;
-        // Idem : slugs existants chargés pour éviter toute collision
-        // avec le référentiel déjà présent (refresh complet ou partiel).
-        $pris = $this->prisEnBase();
-        $lots = [];
+        $codesSources = [];
+        $lignes = [];
         foreach (GeojsonStream::features($file) as $feature) {
             $props = $feature['properties'];
             $insee = $this->spatial->codeCommune(
@@ -168,23 +226,27 @@ class CommunesService
 
                 continue;
             }
+            if (isset($codesSources[$insee])) {
+                throw new RuntimeException("Code commune dupliqué dans le fichier AdminExpress : {$insee}.");
+            }
+            $codesSources[$insee] = true;
             if ($dept !== null && ! str_starts_with($insee, $dept)) {
                 continue;
             }
-            $nom = (string) ($props['libgeo'] ?? '');
+
             $codeDept = $this->spatial->deptDuCode($insee);
-            $slug = $this->slugUnique($nom, $pris, $insee);
-            $pris[$slug] = $insee;
-            $lots[] = [
+            $this->spatial->validerEmpriseCommune($insee, $codeDept, $feature['geometry']);
+            $reg = (string) ($props['reg'] ?? $props['code_insee_de_la_region'] ?? '');
+            $superficie = $props['superf'] ?? $props['superficie_cadastrale'] ?? null;
+            $lignes[] = [
                 'insee' => $insee,
-                'slug' => $slug,
-                'nom' => $nom,
+                'nom' => (string) ($props['libgeo'] ?? $props['nom_officiel'] ?? ''),
                 'dept' => $codeDept,
                 'dept_nom' => (string) config("portail.departements.{$codeDept}"),
-                'reg_code' => (string) ($props['reg'] ?? ''),
-                'reg_nom' => (string) config('portail.regions.'.($props['reg'] ?? 'x'), ''),
-                'population' => (int) ($props['population'] ?? 0),
-                'superficie_ha' => isset($props['superf']) ? round((float) $props['superf'], 2) : null,
+                'reg_code' => $reg,
+                'reg_nom' => (string) config('portail.regions.'.$reg, ''),
+                'population' => (int) ($props['population'] ?? $props['pop2023'] ?? 0),
+                'superficie_ha' => $superficie !== null ? round((float) $superficie, 2) : null,
                 'has_abc' => false,
             ];
             $nb++;
@@ -192,9 +254,88 @@ class CommunesService
                 $tick(200);
             }
         }
-        $this->upsertParLots($lots, $colonnes);
 
-        return ['nb' => $nb, 'ignores' => $ignores];
+        return ['nb' => $nb, 'ignores' => $ignores, 'codes' => array_keys($codesSources), 'lignes' => $lignes];
+    }
+
+    /** Attribue les slugs après réconciliation, puis écrit les attributs. */
+    private function upsertAttributs(array $lignes): void
+    {
+        $pris = $this->prisEnBase();
+        foreach ($lignes as &$ligne) {
+            $insee = (string) $ligne['insee'];
+            $slug = $this->slugUnique((string) $ligne['nom'], $pris, $insee);
+            $pris[$slug] = $insee;
+            $ligne['slug'] = $slug;
+        }
+        unset($ligne);
+
+        // M5 : « has_abc » est présent à l'INSERT mais absent des colonnes
+        // d'UPDATE ; le badge existant est donc préservé.
+        $this->upsertParLots($lignes, self::COLONNES_SANS_GEOMETRIE);
+    }
+
+    /**
+     * FIXES 4 : supprime les codes absents du COG uniquement s'ils sont
+     * orphelins. Toute référence dans l'une des cinq tables à FK bloque
+     * l'opération avant le moindre DELETE ou upsert.
+     *
+     * @param  array<int, string>  $codesSources  codes lus dans tout le fichier source
+     * @return array<int, string> codes effectivement supprimés
+     */
+    private function reconcilierCommunes(array $codesSources, ?string $dept, bool $exigerPostgis): array
+    {
+        $presents = array_flip($codesSources);
+        $codesBase = DB::table('communes')
+            ->when($dept !== null, fn ($q) => $q->where('dept', $dept))
+            ->pluck('insee')
+            ->map(fn ($code): string => (string) $code)
+            ->all();
+        $absents = array_values(array_filter(
+            $codesBase,
+            fn (string $code): bool => ! isset($presents[$code]),
+        ));
+
+        if ($absents === []) {
+            return [];
+        }
+
+        $references = [];
+        foreach (array_chunk($absents, 500) as $lot) {
+            foreach (self::PIVOTS_COMMUNES as $table => $colonnes) {
+                foreach ($colonnes as $colonne) {
+                    $codes = DB::table($table)->whereIn($colonne, $lot)->distinct()->pluck($colonne);
+                    foreach ($codes as $code) {
+                        $references[(string) $code][$table] = true;
+                    }
+                }
+            }
+        }
+
+        if ($references !== []) {
+            $exemples = [];
+            foreach (array_slice($references, 0, 10, true) as $code => $tables) {
+                $exemples[] = $code.' ('.implode(', ', array_keys($tables)).')';
+            }
+            throw new RuntimeException(
+                'Réconciliation COG avortée : '.count($references)
+                .' commune(s) absente(s) encore référencée(s) ; aucun changement appliqué. Exemples : '
+                .implode(' ; ', $exemples)
+            );
+        }
+
+        if ($exigerPostgis) {
+            throw new RuntimeException(
+                'Réconciliation COG avortée : PostGIS est requis pour supprimer des communes avec régénération GeoJSON. '
+                .'Relancer dans Docker ou désactiver explicitement GeoJSON.'
+            );
+        }
+
+        foreach (array_chunk($absents, 500) as $lot) {
+            DB::table('communes')->whereIn('insee', $lot)->delete();
+        }
+
+        return $absents;
     }
 
     /**
@@ -268,7 +409,7 @@ class CommunesService
      * Codes postaux : UNE requête massive geo.api.gouv.fr (les requêtes
      * unitaires seraient une rafale — à proscrire), mise au cache 7 jours.
      */
-    private function majCodesPostaux(): int
+    private function majCodesPostaux(?string $dept = null): int
     {
         try {
             $reponse = Http::timeout(120)
@@ -290,6 +431,7 @@ class CommunesService
                 }
                 $maj += DB::table('communes')
                     ->where('insee', strtoupper((string) ($commune['code'] ?? '')))
+                    ->when($dept !== null, fn ($q) => $q->where('dept', $dept))
                     ->update(['codes_postaux' => implode(',', array_unique($codes))]);
             }
 
@@ -305,21 +447,29 @@ class CommunesService
      * Badge « ABC » : UNE requête vers l'API de l'Observatoire des ABC.
      * Retour -1 = indisponible (has_abc laissé en l'état — les upserts ne
      * le réinitialisent plus, M5) ; sinon reset complet puis pose des
-     * badges (recalcul authoritative).
+     * badges (recalcul authoritative). En --dept, le reset et les poses
+     * sont scopés : les badges hors périmètre restent strictement inchangés.
      */
-    private function majHasAbc(): int
+    private function majHasAbc(?string $dept = null): int
     {
         $codes = $this->abc->communesAvecAbc();
         if ($codes === null) {
             return -1;
         }
 
-        DB::table('communes')->update(['has_abc' => false]);
+        DB::table('communes')
+            ->when($dept !== null, fn ($q) => $q->where('dept', $dept))
+            ->update(['has_abc' => false]);
         foreach (array_chunk($codes, 500) as $lot) {
-            DB::table('communes')->whereIn('insee', $lot)->update(['has_abc' => true]);
+            DB::table('communes')
+                ->whereIn('insee', $lot)
+                ->when($dept !== null, fn ($q) => $q->where('dept', $dept))
+                ->update(['has_abc' => true]);
         }
 
-        return count($codes);
+        return $dept === null
+            ? count($codes)
+            : (int) DB::table('communes')->where('dept', $dept)->where('has_abc', true)->count();
     }
 
     /**

@@ -28,6 +28,7 @@ class GeojsonStream
         $inString = false;
         $escaped = false;
         $obj = null;
+        $complete = false;
         while (($char = fgetc($handle)) !== false) {
             if ($inString) {
                 if ($obj !== null) {
@@ -69,6 +70,10 @@ class GeojsonStream
                 if ($depth === 1 && $obj !== null) {
                     $obj .= '}'; // accolade fermante de l'objet capturé
                     $feature = json_decode($obj, true);
+                    if (json_last_error() !== JSON_ERROR_NONE) {
+                        fclose($handle);
+                        throw new RuntimeException("Feature GeoJSON invalide dans {$file} : ".json_last_error_msg());
+                    }
                     if (is_array($feature) && ($feature['type'] ?? '') === 'Feature') {
                         $properties = is_array($feature['properties'] ?? null) ? $feature['properties'] : [];
                         yield [
@@ -84,6 +89,7 @@ class GeojsonStream
                     $obj .= $char;
                 }
                 if ($depth === 0) {
+                    $complete = true;
                     break; // fin du FeatureCollection
                 }
 
@@ -95,5 +101,8 @@ class GeojsonStream
             }
         }
         fclose($handle);
+        if (! $complete) {
+            throw new RuntimeException("GeoJSON tronqué ou FeatureCollection incomplète : {$file}");
+        }
     }
 }

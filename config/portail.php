@@ -19,6 +19,20 @@ return [
     'inpn' => [
         'dir' => env('PORTAIL_INPN_DIR', base_path('data/inpn-data')),
         'admin_express_dir' => env('PORTAIL_ADMIN_EXPRESS_DIR', base_path('data/inpn-data/admin-express')),
+        // Emprises WGS84 attendues [min_lng, min_lat, max_lng, max_lat].
+        // Un contour hors de sa zone est refusé avant toute réconciliation :
+        // les anciens a-com2025/2026 plaçaient les DROM autour de lon=-3/lat=43.
+        // commune.geojson, produit par scripts/fetch_admin_express_wfs.py,
+        // est la source IGN GeoPF officielle à privilégier.
+        'admin_express_emprises' => [
+            'metrop' => [-5.5, 41.0, 10.0, 51.5],
+            '971' => [-61.9, 15.7, -61.0, 16.6],
+            '972' => [-61.3, 14.3, -60.7, 14.95],
+            '973' => [-54.8, 1.5, -51.5, 5.9],
+            '974' => [55.1, -21.5, 55.9, -20.8],
+            '975' => [-56.6, 46.5, -56.0, 47.3],
+            '976' => [44.9, -13.2, 45.4, -12.5],
+        ],
 
         // TAXREF (MNHN) : référentiel taxonomique — distribution séparée,
         // conditions INPN à accepter (v18 : ~670 Mo complet, TAXVERNv18
@@ -85,7 +99,7 @@ return [
             'znieff' => 'extraction ZNIEFF INPN — juin 2025',
             'natura' => 'base Natura 2000 (INPN/MNHN) — décembre 2024',
             'aires' => 'inventaire des aires protégées APA-INPN — octobre 2026',
-            'adminexpress' => 'contours communaux AdminExpress (IGN) — édition 2025',
+            'adminexpress' => 'contours communaux AdminExpress COG-CARTO (IGN GeoPF WFS) — édition 2026',
             'taxref' => 'référentiel taxonomique TAXREF (MNHN)',
             'sensibilite' => 'référentiel de sensibilité des données SINP (INPN) — v18, août 2025',
             'bdc' => 'base de connaissance des statuts BDC (INPN) — v18, juillet 2025',

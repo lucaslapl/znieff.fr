@@ -12,10 +12,10 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
  *   Géoplateforme, sans clé).
  *
  * Props :
- *   - couches : [{ url: '/geo/…', famille: 'commune'|'z1'|'z2'|'nat'|'ap',
- *                  href?: '/commune/louviers', label?: 'Louviers' }]
+ *   - couches : [{ url: '/geo/…', famille: 'commune'|'z1'|'z2'|'nat'|'ap'|'inpg',
+ *                  href?: '/commune/louviers' }] — href présent → popup
+ *     « Ouvrir la fiche » (nom échappé, pas de <b> vide) ;
  *   - hauteur : hauteur en pixels (défaut 240)
- *   - captation : true → liens cliquables (popups vers fiches)
  */
 const props = defineProps({
     couches: { type: Array, required: true },
@@ -31,7 +31,7 @@ onMounted(async () => {
 
     const L = (await import('leaflet')).default;
     await import('leaflet/dist/leaflet.css');
-    const { basemaps, styleOf, styleCommune } = await import('../map/constants');
+    const { basemaps, styleOf, styleCommune, echapHtml } = await import('../map/constants');
 
     map = L.map(el.value, {
         scrollWheelZoom: false,
@@ -66,9 +66,13 @@ onMounted(async () => {
             })(c.famille),
             onEachFeature: (feature, layer) => {
                 if (!c.href) return;
-                const nom = feature.properties?.nom ?? '';
+                // Même durcissement que zonePopup (constants.js) : nom
+                // échappé (HTML brut dans bindPopup) et pas de <b> vide
+                // quand le GeoJSON ne porte pas de nom (bug INPG corrigé
+                // côté export GeojsonExportService::colonneNom).
+                const nom = echapHtml(feature.properties?.nom ?? '');
                 layer.bindPopup(
-                    `<b>${nom}</b><br/><a href="${c.href}">Ouvrir la fiche →</a>`
+                    (nom !== '' ? `<b>${nom}</b><br/>` : '') + `<a href="${c.href}">Ouvrir la fiche →</a>`
                 );
             },
         }).addTo(map);

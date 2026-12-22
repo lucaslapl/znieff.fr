@@ -108,6 +108,20 @@ class GeojsonExportService
     }
 
     /**
+     * Colonne du nom dans le SELECT. Le staging porte le nom pour les
+     * familles ZNIEFF / Natura / AP, mais PAS pour l'INPG : le staging
+     * INPG est inséré avec nom = null (le nom vit dans la table
+     * attributaire inpg_sites, jointe sous l'alias `cle` par
+     * fromAvecCle()). Lire z.nom pour l'INPG produisait des propriétés
+     * GeoJSON « nom » vides — les popups de la carte affichaient les
+     * sites géologiques sans leur nom.
+     */
+    private function colonneNom(string $famille): string
+    {
+        return $famille === 'inpg' ? 'cle.nom' : 'z.nom';
+    }
+
+    /**
      * FROM complet d'une famille : la table de staging, plus la jointure
      * attributaire quand la clé d'URL diffère de l'id de staging (INPG).
      */
@@ -154,7 +168,7 @@ class GeojsonExportService
         // l'INPG, la clé posée dans les propriétés est l'identifiant
         // métier (clé d'URL de la fiche), pas l'id numérique du staging.
         $lignes = DB::select(
-            'SELECT '.$this->colonneIdentifiant($famille).' AS id, z.nom, ROUND(z.superficie_calc_ha::numeric, 2) AS superficie_ha,'
+            'SELECT '.$this->colonneIdentifiant($famille).' AS id, '.$this->colonneNom($famille).' AS nom, ROUND(z.superficie_calc_ha::numeric, 2) AS superficie_ha,'
             ." CASE WHEN z.superficie_calc_ha < {$seuilPoint}"
             ."   THEN ST_AsGeoJSON(ST_Transform(ST_PointOnSurface(z.geom), 4326), {$decimales})"
             ."   ELSE ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom, {$tolerance}), 4326), {$decimales})"
@@ -287,7 +301,7 @@ class GeojsonExportService
         $decimales = (int) config('portail.geojson.decimales');
 
         $ligne = DB::selectOne(
-            'SELECT '.$this->colonneIdentifiant($famille).' AS id, z.nom, ROUND(z.superficie_calc_ha::numeric, 2) AS superficie_ha,'
+            'SELECT '.$this->colonneIdentifiant($famille).' AS id, '.$this->colonneNom($famille).' AS nom, ROUND(z.superficie_calc_ha::numeric, 2) AS superficie_ha,'
             .' ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(z.geom,'
             ."   CASE WHEN z.superficie_calc_ha < {$seuilPoint} THEN {$tolerancePetite} ELSE {$tolerance} END"
             ."), 4326), {$decimales}) AS geometry"

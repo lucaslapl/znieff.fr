@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AireProtegee;
 use App\Models\Commune;
+use App\Models\NaturaSite;
 use App\Models\Zonage;
+use App\Support\ApiCache;
+use App\Support\Referentiels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -209,23 +214,112 @@ class CarteController extends Controller
     private function props(?string $dept, ?string $region, array $deptsActifs, ?array $focus, string $titre, ?string $canonical = null): array
     {
         $departements = $this->departements();
+        $regions = $this->regionsPresentes($departements);
         $canonical ??= $dept !== null
             ? route('carte.index', ['dept' => $dept])
             : ($region !== null ? route('carte.index', ['region' => $region]) : route('carte.index'));
 
-        return [
+        // Page pilier SEO « carte ZNIEFF » : /carte seul, sans territoire
+        // ni cadrage. Les variantes (?dept=, ?region=, /carte/znieff/{id},
+        // /carte/commune/{slug}) gardent leurs title/description et leur
+        // structure actuels — seul /carte reçoit le contenu éditorial.
+        $pilier = $dept === null && $region === null && $focus === null;
+
+        $props = [
             'meta' => [
                 'title' => $titre,
                 'description' => 'Carte interactive du patrimoine naturel officiel : ZNIEFF I et II, sites Natura 2000, aires protégées et contours communaux (surcouches INPN précalculées, fonds OpenStreetMap ou Plan IGN v2, sans clé).',
                 'canonical' => $canonical,
             ],
+            'pilier' => $pilier,
             'dept' => $dept,
             'deptNom' => $dept !== null ? ($departements[$dept] ?? null) : null,
             'region' => $region,
             'departements' => $departements,
-            'regions' => $this->regionsPresentes($departements),
+            'regions' => $regions,
             'deptsActifs' => $deptsActifs,
             'focus' => $focus,
         ];
+
+        if ($pilier) {
+            // Title exact, SANS le suffixe « · Portail ZNIEFF » que le
+            // Layout ajoute à toute prop `titre` : la vue passe titre=null
+            // sur la page pilier (mécanisme déjà utilisé par l'accueil) et
+            // le Layout reprend meta.title tel quel. Description dédiée à
+            // la requête « carte ZNIEFF » (reprise aussi en og:/twitter:).
+            $props['meta']['title'] = 'Carte des ZNIEFF en France : Natura 2000, aires protégées';
+            $props['meta']['description'] = 'Carte interactive des ZNIEFF, sites Natura 2000 et aires protégées de France, à partir des données officielles INPN/MNHN. Cliquez un zonage pour ouvrir sa fiche.';
+            $props['chiffres'] = $this->chiffres();
+            $props['liensTerritoires'] = $this->liensTerritoires($departements, $regions);
+        }
+
+        return $props;
+    }
+
+    /**
+     * Chiffres réels affichés sur la page pilier /carte (cache 1 h,
+     * invalidé à chaque import via ApiCache::invalidate(), comme les
+     * compteurs de l'accueil — l'hébergement mutualisé ne compte les
+     * tables qu'une fois par heure).
+     *
+     * Les totaux ZNIEFF / Natura 2000 / aires protégées reprennent le
+     * nb_entites du référentiel importé — la même source que les versions
+     * affichées en pied de page (props site.referentiels.*) — avec repli
+     * sur le compte en base si le référentiel n'a pas enregistré de
+     * compteur. La répartition type I / type II n'existe pas dans le
+     * référentiel : compteurs en base. Pas de repli à zéro sur erreur
+     * SQL (M3) : une base indisponible doit se voir, pas masquer des
+     * zéros mensongers.
+     *
+     * @return array{znieff: int, znieff_type1: int, znieff_type2: int, natura: int, aires: int}
+     */
+    private function chiffres(): array
+    {
+        return Cache::remember(ApiCache::CARTE_CHIFFRES_KEY, 3600, function (): array {
+            $versions = Referentiels::versions();
+
+            return [
+                'znieff' => (int) ($versions['znieff']['nb_entites'] ?? Zonage::query()->count()),
+                'znieff_type1' => Zonage::query()->where('famille', 'z1')->count(),
+                'znieff_type2' => Zonage::query()->where('famille', 'z2')->count(),
+                'natura' => (int) ($versions['natura']['nb_entites'] ?? NaturaSite::query()->count()),
+                'aires' => (int) ($versions['aires']['nb_entites'] ?? AireProtegee::query()->count()),
+            ];
+        });
+    }
+
+    /**
+     * Maillage interne de la page pilier : un lien HTML crawlable par
+     * département présent en base, vers sa liste ZNIEFF filtrée
+     * (/znieff?dept=XX — URL existante, déjà référencée au sitemap).
+     * Les régions n'ont PAS de page dédiée sur le portail (aucune route,
+     * aucun filtre ?region= sur les listes) : elles servent de titres de
+     * groupe SANS lien — jamais de lien mort. Le <select> de la carte
+     * reste l'outil de cadrage ; ce bloc est une sur-couche sous la carte.
+     *
+     * @param  array<string, string>  $departements
+     * @param  array<string, array{code: string, nom: string, depts: list<string>}>  $regions
+     * @return list<array{code: string, nom: string, departements: list<array{code: string, nom: string, url: string}>}>
+     */
+    private function liensTerritoires(array $departements, array $regions): array
+    {
+        $liens = [];
+        foreach ($regions as $region) {
+            $depts = [];
+            foreach ($region['depts'] as $code) {
+                $depts[] = [
+                    'code' => $code,
+                    'nom' => $departements[$code] ?? $code,
+                    'url' => route('znieff.index', ['dept' => $code]),
+                ];
+            }
+            $liens[] = [
+                'code' => $region['code'],
+                'nom' => $region['nom'],
+                'departements' => $depts,
+            ];
+        }
+
+        return $liens;
     }
 }

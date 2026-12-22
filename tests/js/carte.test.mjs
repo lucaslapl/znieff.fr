@@ -8,6 +8,7 @@ import {
     basemaps,
     communePopup,
     deptSurcouches,
+    echapHtml,
     ficheHref,
     styleCommune,
     styleOf,
@@ -49,6 +50,33 @@ test('popup commune : lien vers la fiche de la commune', () => {
     const html = communePopup({ nom: 'Acquigny', slug: 'acquigny' });
     assert.ok(html.includes('<b>Acquigny</b>'));
     assert.ok(html.includes('href="/commune/acquigny"'));
+});
+
+test('popup zone : nom vide → pas de gras vide (bug INPG, nom absent du GeoJSON avant correctif export)', () => {
+    const html = zonePopup({ famille: 'inpg', id: 'NAQ0004', nom: '' });
+    assert.ok(!html.includes('<b>'), 'aucun <b> vide');
+    assert.ok(html.includes('Site géologique (INPG) NAQ0004'));
+    assert.ok(html.includes('href="/geologie/NAQ0004"'));
+});
+
+test('popup zone : le nom est échappé — HTML brut interdit dans bindPopup', () => {
+    const html = zonePopup({ famille: 'z1', id: '230030467', nom: 'Étang <script>alert(1)</script> & "cotes"' });
+    assert.ok(!html.includes('<script>'), 'jamais de balise injectée depuis une donnée');
+    assert.ok(html.includes('&lt;script&gt;'));
+    assert.ok(html.includes('&amp;'));
+    assert.ok(html.includes('&quot;cotes&quot;'));
+});
+
+test('popup commune : nom échappé, nom vide masqué', () => {
+    assert.ok(!communePopup({ nom: '', slug: 'acquigny' }).includes('<b>'));
+    assert.ok(communePopup({ nom: '<i>Acquigny</i>', slug: 'acquigny' }).includes('&lt;i&gt;Acquigny&lt;/i&gt;'));
+});
+
+test('echapHtml : caractères dangereux et valeurs nulles', () => {
+    assert.equal(echapHtml('<a href="x">&\'</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;');
+    assert.equal(echapHtml(null), '');
+    assert.equal(echapHtml(undefined), '');
+    assert.equal(echapHtml('Forêt de Louviers'), 'Forêt de Louviers');
 });
 
 test('ficheHref : route par famille', () => {

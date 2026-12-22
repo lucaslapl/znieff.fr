@@ -25,6 +25,9 @@ class ApiCache
     /** Clé du cache des versions de référentiels (pied de page, page /donnees, meta API). */
     public const REFERENTIELS_KEY = 'portail:referentiels';
 
+    /** Clé du cache des chiffres de la page pilier /carte (CarteController::chiffres). */
+    public const CARTE_CHIFFRES_KEY = 'portail:carte:chiffres';
+
     public static function epoch(): int
     {
         return (int) Cache::get(self::EPOCH_KEY, 0);
@@ -62,5 +65,6 @@ class ApiCache
         // obsolètes jusqu'à 1 h après chaque import/déploiement.
         Cache::forget(self::STATS_KEY);
         Cache::forget(self::REFERENTIELS_KEY);
+        Cache::forget(self::CARTE_CHIFFRES_KEY);
     }
 }

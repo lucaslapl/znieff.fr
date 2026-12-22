@@ -73,16 +73,30 @@ export function ficheHref(famille, id) {
     return base + id;
 }
 
+/**
+ * Échappement HTML minimal pour les chaînes injectées dans les popups
+ * Leaflet (HTML brut, bindPopup) : les noms et identifiants viennent des
+ * fichiers GeoJSON précalculés (données INPN) — jamais de HTML brut d'une
+ * donnée dans un popup.
+ */
+export function echapHtml(texte) {
+    return String(texte ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[c]);
+}
+
 export function zonePopup(props) {
+    const nom = echapHtml(props.nom);
     return (
-        '<b>' + props.nom + '</b><br/>' +
-        '<small>' + (FAMLABEL[props.famille] ?? 'Zone') + ' ' + props.id + '</small><br/>' +
+        (nom !== '' ? '<b>' + nom + '</b><br/>' : '') +
+        '<small>' + (FAMLABEL[props.famille] ?? 'Zone') + ' ' + echapHtml(props.id) + '</small><br/>' +
         '<a href="' + ficheHref(props.famille, props.id) + '">Ouvrir la fiche →</a>'
     );
 }
 
 export function communePopup(props) {
-    return '<b>' + props.nom + '</b><br/><a href="/commune/' + props.slug + '">Fiche de la commune →</a>';
+    const nom = echapHtml(props.nom);
+    return (nom !== '' ? '<b>' + nom + '</b><br/>' : '') + '<a href="/commune/' + props.slug + '">Fiche de la commune →</a>';
 }
 
 // Fichiers de surcouches précalculés d'un département (générés à l'import

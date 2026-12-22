@@ -36,6 +36,30 @@ class CarteTest extends TestCase
             ->where('region', null)
             ->where('focus', null)
             ->where('meta.canonical', route('carte.index'))
+            // Page pilier SEO « carte ZNIEFF » : title exact (sans le
+            // suffixe « · Portail ZNIEFF » du Layout), description dédiée,
+            // chiffres réels et maillage territoires.
+            ->where('pilier', true)
+            ->where('meta.title', 'Carte des ZNIEFF en France : Natura 2000, aires protégées')
+            ->where('meta.description', 'Carte interactive des ZNIEFF, sites Natura 2000 et aires protégées de France, à partir des données officielles INPN/MNHN. Cliquez un zonage pour ouvrir sa fiche.')
+            // Chiffres réels de la base de test (2 ZNIEFF : 1 type I +
+            // 1 type II, 1 site Natura 2000, 1 aire protégée) — le
+            // référentiel d'import n'a pas enregistré de nb_entites ici,
+            // d'où le repli sur les comptes en base.
+            ->where('chiffres.znieff', 2)
+            ->where('chiffres.znieff_type1', 1)
+            ->where('chiffres.znieff_type2', 1)
+            ->where('chiffres.natura', 1)
+            ->where('chiffres.aires', 1)
+            // Maillage : un lien par département présent en base vers sa
+            // liste ZNIEFF filtrée ; la région en titre de groupe SANS lien.
+            ->has('liensTerritoires', 1)
+            ->where('liensTerritoires.0.code', '28')
+            ->where('liensTerritoires.0.nom', 'Normandie')
+            ->has('liensTerritoires.0.departements', 1)
+            ->where('liensTerritoires.0.departements.0.code', '27')
+            ->where('liensTerritoires.0.departements.0.nom', 'Eure')
+            ->where('liensTerritoires.0.departements.0.url', route('znieff.index', ['dept' => '27']))
             // Carte visible par défaut : aucun département chargé.
             ->has('deptsActifs', 0)
             // Seuls les départements présents en base sont proposés
@@ -46,6 +70,45 @@ class CarteTest extends TestCase
             ->where('regions.28.nom', 'Normandie')
             ->where('regions.28.depts.0', '27')
         );
+    }
+
+    /**
+     * Les variantes de la carte (?dept=, ?region=, cadrages zonage /
+     * commune) ne sont PAS la page pilier : leurs title/description et
+     * leur structure restent inchangés, sans chiffres ni maillage.
+     */
+    public function test_les_variantes_de_la_carte_ne_sont_pas_la_page_pilier(): void
+    {
+        $this->get('/carte?dept=27')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('pilier', false)
+                ->where('meta.title', 'Carte interactive du patrimoine naturel')
+                ->missing('chiffres')
+                ->missing('liensTerritoires')
+            );
+
+        $this->get('/carte?territoire=region-28')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('pilier', false)
+                ->missing('chiffres')
+                ->missing('liensTerritoires')
+            );
+
+        $this->get('/carte/znieff/230009093')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('pilier', false)
+                ->where('meta.title', 'Carte de la ZNIEFF « Forêt de Bord et de Louviers » (230009093)')
+                ->missing('chiffres')
+                ->missing('liensTerritoires')
+            );
+
+        $this->get('/carte/commune/louviers')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('pilier', false)
+                ->where('meta.title', 'Carte du patrimoine naturel de Louviers')
+                ->missing('chiffres')
+                ->missing('liensTerritoires')
+            );
     }
 
     public function test_carte_avec_region_charge_ses_departements(): void

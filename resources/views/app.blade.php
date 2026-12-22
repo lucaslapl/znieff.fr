@@ -20,11 +20,17 @@
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:image" content="{{ asset('images/og.png') }}">
         {{-- Rendu serveur d'abord : le <title>, la description et le canonical
-             portés par la page viennent du SSR (@inertiaHead) — les moteurs
-             lisent le premier <title>, le fallback « title inertia » ne
-             paraît que si le SSR est éteint ou indisponible. --}}
+             portés par la page viennent du SSR (@inertiaHead). Le fallback
+             ci-dessous n'est émis QUE si le SSR n'a rendu aucun head (SSR
+             désactivé ou service indisponible) : sinon le HTML contiendrait
+             DEUX balises <title> — celle du head SSR puis ce fallback — et
+             les moteurs lisant la première, le title de la page serait
+             ignoré. Côté client, Inertia gère les éléments portant
+             l'attribut « inertia » (navigation sans rechargement). --}}
         @inertiaHead
-        <title inertia>{{ config('app.name') }}</title>
+        @if (empty($__inertiaSsrResponse) || trim((string) $__inertiaSsrResponse->head) === '')
+            <title inertia>{{ config('app.name') }}</title>
+        @endif
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         {{-- Routes nommées Ziggy : plus de script @routes en inline — la
              configuration est partagée par le middleware (prop « ziggy »)

@@ -393,6 +393,20 @@ select {
 .carte-legende .pastille { display: inline-block; width: 9px; height: 9px; border: 1px solid; border-radius: 2px; vertical-align: middle; margin-right: 2px; }
 .mini-carte { height: 200px; min-height: 200px; }
 
+/* ---------- Page /carte (pilier SEO) : maillage territoires + FAQ ---------- */
+/* Grille de liens crawlables vers les listes ZNIEFF des départements :
+   colonnes responsives, sobre, navigation clavier native (vrais <a>). */
+.grille-territoires {
+    list-style: none;
+    margin: 0 0 0.25rem;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 0.1rem 1rem;
+    font-size: 0.85rem;
+}
+.faq-bloc p { max-width: 78ch; margin: 0 0 0.6rem; }
+
 /* ---------- Page d'erreur (403/404/419/429/500) ---------- */
 .page-erreur { max-width: 560px; margin: 2.5rem auto 0; text-align: center; }
 .page-erreur .code { font-size: 3.2rem; font-weight: 700; color: var(--vert); line-height: 1; margin-bottom: 0.4rem; }
